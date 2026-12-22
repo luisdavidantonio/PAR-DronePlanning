@@ -3,3 +3,6 @@
 __pycache__/
 downward/
 .DS_Store
+/report.*
+!/report.tex
+!/report.pdf

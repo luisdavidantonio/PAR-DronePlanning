@@ -1,0 +1,137 @@
+INFO     planner time limit: 300s
+INFO     planner memory limit: None
+
+INFO     Running translator.
+INFO     translator stdin: None
+INFO     translator time limit: 299s
+INFO     translator memory limit: None
+INFO     translator command line string: /opt/homebrew/opt/python@3.15/bin/python3.15 -m fast_downward.translate domain-B.pddl experiments/problems/problem-small-b10-exhaustive.pddl --sas-file /var/folders/hr/x_6bcxk91dn3nk1v2sdc9t2m0000gn/T/tmpmdphhfu7/output.sas
+Parsing...
+Parsing: [0.000s CPU, 0.001s wall-clock]
+Normalizing task... [0.000s CPU, 0.000s wall-clock]
+Instantiating...
+Generating Datalog program... [0.000s CPU, 0.000s wall-clock]
+Normalizing Datalog program...
+Normalizing Datalog program: [0.010s CPU, 0.001s wall-clock]
+Preparing model... [0.000s CPU, 0.000s wall-clock]
+Generated 43 rules.
+Computing model... [0.000s CPU, 0.002s wall-clock]
+236 relevant atoms
+279 auxiliary atoms
+515 final queue length
+676 total queue pushes
+Completing instantiation... [0.000s CPU, 0.001s wall-clock]
+Instantiating: [0.010s CPU, 0.004s wall-clock]
+Computing fact groups...
+Finding invariants...
+24 initial candidates
+Finding invariants: [0.000s CPU, 0.000s wall-clock]
+Checking invariant weight... [0.000s CPU, 0.000s wall-clock]
+Instantiating groups... [0.000s CPU, 0.000s wall-clock]
+Collecting mutex groups... [0.000s CPU, 0.000s wall-clock]
+Choosing groups...
+13 uncovered facts
+Choosing groups: [0.000s CPU, 0.000s wall-clock]
+Building translation key... [0.000s CPU, 0.000s wall-clock]
+Computing fact groups: [0.000s CPU, 0.001s wall-clock]
+Building STRIPS to SAS dictionary... [0.000s CPU, 0.000s wall-clock]
+Building dictionary for full mutex groups... [0.000s CPU, 0.000s wall-clock]
+Building mutex information...
+Building mutex information: [0.000s CPU, 0.000s wall-clock]
+Translating task...
+Processing axioms...
+Simplifying axioms... [0.000s CPU, 0.000s wall-clock]
+Translator axioms removed by simplifying: 0
+Processing axioms: [0.000s CPU, 0.000s wall-clock]
+Translating task: [0.000s CPU, 0.001s wall-clock]
+2 effect conditions simplified
+0 implied preconditions added
+Detecting unreachable propositions...
+0 operators removed
+0 axioms removed
+13 propositions removed
+Detecting unreachable propositions: [0.000s CPU, 0.000s wall-clock]
+Reordering and filtering variables...
+8 of 11 variables necessary.
+4 of 8 mutex groups necessary.
+94 of 97 operators necessary.
+0 of 0 axiom rules necessary.
+Reordering and filtering variables: [0.000s CPU, 0.000s wall-clock]
+Translator variables: 8
+Translator derived variables: 0
+Translator facts: 29
+Translator goal facts: 4
+Translator mutex groups: 4
+Translator total mutex groups size: 8
+Translator operators: 94
+Translator axioms: 0
+Translator task size: 511
+warning: could not determine peak memory
+Writing output... [0.000s CPU, 0.000s wall-clock]
+Done! [0.010s CPU, 0.007s wall-clock]
+translate exit code: 0
+
+INFO     Running search (release).
+INFO     search stdin: /var/folders/hr/x_6bcxk91dn3nk1v2sdc9t2m0000gn/T/tmpmdphhfu7/output.sas
+INFO     search time limit: 299s
+INFO     search memory limit: None
+INFO     search command line string: /Users/luisdavidantonio/downward/builds/release/bin/downward --search 'astar(blind())' --internal-plan-file /var/folders/hr/x_6bcxk91dn3nk1v2sdc9t2m0000gn/T/tmpmdphhfu7/plan < /var/folders/hr/x_6bcxk91dn3nk1v2sdc9t2m0000gn/T/tmpmdphhfu7/output.sas
+[t=0.000175s, 488786336 KB] Search code revision: ed3d389bf
+[t=0.000183s, 488786336 KB] reading input...
+[t=0.000669s, 488786336 KB] done reading input!
+[t=0.001107s, 488786336 KB] Initializing blind search heuristic...
+[t=0.001114s, 488786336 KB] Building successor generator... done!
+[t=0.001135s, 488786336 KB] peak memory difference for successor generator creation: 0 KB
+[t=0.001137s, 488786336 KB] time for successor generation creation: 0.000018s
+[t=0.001139s, 488786336 KB] Variables: 8
+[t=0.001141s, 488786336 KB] FactPairs: 29
+[t=0.001142s, 488786336 KB] Bytes per state: 4
+[t=0.001144s, 488786336 KB] Conducting best first search with reopening closed nodes, (real) bound = 2147483647
+[t=0.001150s, 488786336 KB] New best heuristic value for blind: 1
+[t=0.001153s, 488786336 KB] g=0, 1 evaluated, 0 expanded
+[t=0.001154s, 488786336 KB] f = 1, 1 evaluated, 0 expanded
+[t=0.001157s, 488786336 KB] Initial heuristic value for blind: 1
+[t=0.001159s, 488786336 KB] pruning method: none
+[t=0.001165s, 488786336 KB] f = 2, 4 evaluated, 1 expanded
+[t=0.001172s, 488786336 KB] f = 3, 10 evaluated, 4 expanded
+[t=0.001181s, 488786336 KB] f = 4, 21 evaluated, 10 expanded
+[t=0.001194s, 488786336 KB] f = 5, 37 evaluated, 21 expanded
+[t=0.001210s, 488786336 KB] f = 6, 58 evaluated, 37 expanded
+[t=0.001234s, 488786336 KB] f = 7, 87 evaluated, 58 expanded
+[t=0.001261s, 488786336 KB] f = 8, 126 evaluated, 87 expanded
+[t=0.001299s, 488786336 KB] f = 9, 176 evaluated, 126 expanded
+[t=0.001337s, 488786336 KB] f = 10, 237 evaluated, 176 expanded
+[t=0.001392s, 488786336 KB] f = 11, 307 evaluated, 237 expanded
+[t=0.001442s, 488786336 KB] f = 12, 383 evaluated, 307 expanded
+[t=0.001491s, 488786336 KB] f = 13, 455 evaluated, 383 expanded
+[t=0.001554s, 488786336 KB] f = 14, 512 evaluated, 455 expanded
+[t=0.001587s, 488786336 KB] f = 15, 547 evaluated, 512 expanded
+[t=0.001606s, 488786336 KB] f = 16, 564 evaluated, 547 expanded
+[t=0.001617s, 488786336 KB] f = 17, 572 evaluated, 564 expanded
+[t=0.001625s, 488786336 KB] f = 18, 578 evaluated, 572 expanded
+[t=0.001630s, 488786336 KB] f = 19, 583 evaluated, 578 expanded
+[t=0.001635s, 488786336 KB] f = 20, 586 evaluated, 583 expanded
+[t=0.001638s, 488786336 KB] f = 21, 587 evaluated, 586 expanded
+[t=0.001640s, 488786336 KB] Search terminated -- no plan exists!
+[t=0.001641s, 488786336 KB] Actual search time: 0.000482s
+[t=0.001642s, 488786336 KB] Expanded 587 state(s).
+[t=0.001642s, 488786336 KB] Reopened 0 state(s).
+[t=0.001642s, 488786336 KB] Evaluated 587 state(s).
+[t=0.001642s, 488786336 KB] Evaluations: 587
+[t=0.001642s, 488786336 KB] Generated 1165 state(s).
+[t=0.001642s, 488786336 KB] Dead ends: 0 state(s).
+[t=0.001642s, 488786336 KB] Expanded until last jump: 586 state(s).
+[t=0.001642s, 488786336 KB] Reopened until last jump: 0 state(s).
+[t=0.001642s, 488786336 KB] Evaluated until last jump: 587 state(s).
+[t=0.001642s, 488786336 KB] Generated until last jump: 1163 state(s).
+[t=0.001642s, 488786336 KB] Number of registered states: 587
+[t=0.001642s, 488786336 KB] Int hash set load factor: 587/1024 = 0.573242
+[t=0.001642s, 488786336 KB] Int hash set resizes: 10
+[t=0.001642s, 488786336 KB] Search time: 0.000498s
+[t=0.001642s, 488786336 KB] Total time: 0.001642s
+Task is provably unsolvable.
+Peak memory: 488786336 KB
+search exit code: 11
+
+Driver aborting after search
+INFO     Planner time: 0.07s

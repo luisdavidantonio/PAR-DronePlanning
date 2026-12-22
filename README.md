@@ -16,7 +16,9 @@
 | `plans/` | Generated plan files from Fast Downward (16 plans across all combinations) |
 | `logs/` | Full Fast Downward console logs, one per run (`<plan-name>.log`) |
 | `validation/` | VAL validation outputs, one per plan (`<plan-name>.txt`) |
+| `experiments/` | Capacity and energy-price variants: generator script, problems, plans, logs and validation |
 | `README.md` | Exact commands used to run Fast Downward and VAL (this file) |
+| `report.tex`, `references.bib` | LaTeX source of the report |
 | `report.pdf` | Final project report |
 
 ## 2. Environment & Setup
@@ -58,7 +60,7 @@ mkdir -p plans logs validation
 
 ## 3. Exact Commands to Run Fast Downward (All 16 Experimental Configurations)
 
-> **Note on macOS memory limit:** On macOS, `ulimit` virtual memory restrictions are unsupported by the kernel, causing Fast Downward's `--overall-memory-limit 4G` flag to abort immediately with `Setting memory limits is not supported on your platform` (translate exit code 37). Therefore, runs on macOS use `--overall-time-limit 5m` (all runs finish in < 0.6 s and use < 20 MB of RAM). On Linux, `--overall-memory-limit 4G` can be appended directly.
+> **Note on macOS memory limit:** On macOS, `ulimit` virtual memory restrictions are unsupported by the kernel, causing Fast Downward's `--overall-memory-limit 4G` flag to abort immediately with `Setting memory limits is not supported on your platform` (translate exit code 37). Therefore, runs on macOS use `--overall-time-limit 5m` (every run finishes in under 1 s). On Linux, `--overall-memory-limit 4G` can be appended directly.
 
 Each command saves its plan to `plans/<name>` and its full console output to `logs/<name>.log`.
 
@@ -124,6 +126,24 @@ validate -v domain-B.pddl problem-large-1drone.pddl plans/large-1drone-B-astar >
 validate -v domain-B.pddl problem-large-1drone.pddl plans/large-1drone-B-lama  > validation/large-1drone-B-lama.txt
 ```
 
-## 5. Expected Results
+## 5. Additional Experiments
+
+`experiments/run.py` (Python 3, no dependencies) generates the variants used in Sections 4.3 and 7.2.1 of the report, solves them with Fast Downward and validates every plan with VAL. It takes a few seconds:
+
+```bash
+python3 experiments/run.py
+```
+
+It looks for the tools in `~/downward/fast-downward.py` and `~/VAL/build/bin/Validate`; set the `FD` and `VAL` environment variables to use other paths. The `*-exhaustive` problems have a contradictory goal on purpose, so that blind search counts all reachable states and reports that no plan exists.
+
+## 6. Building the Report
+
+```bash
+latexmk -pdf report.tex
+```
+
+The appendix reads the PDDL, plan and validation files directly, so rebuild the report after changing them.
+
+## 7. Expected Results
 
 Plan costs, plan lengths, expanded states and search times for every run are reported in the results tables of `report.pdf`. Every validation file should contain `Plan valid` and report the same final value of `(total-cost)` as the corresponding plan file.
