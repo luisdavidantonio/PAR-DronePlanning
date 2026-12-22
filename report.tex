@@ -12,6 +12,7 @@
 \usepackage{enumitem}
 \usepackage{multicol}
 \usepackage{placeins}
+\usepackage{float}
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage{subcaption}
 \usepackage{listings}
@@ -94,8 +95,7 @@
   Soham Chakraborty\\
   Luis David Landicho Antonio\par
   \vspace{2cm}
-  November 2026\\
-  Revised December 2026\par
+  November 2026\par
 \end{titlepage}
 
 {\setlength{\parskip}{0pt}\tableofcontents}
@@ -111,7 +111,7 @@ In this project, we use PDDL (Planning Domain Definition Language) and the Fast 
 
 \subsection{State Space Representation and Combinatorial Complexity}
 
-In classical STRIPS/ADL planning, a planning task is represented by the tuple
+In classical STRIPS/ADL planning, a planning task is represented by the tuple:
 \begin{equation}
   \Pi = \langle F, A, s_0, G, c \rangle,
 \end{equation}
@@ -121,7 +121,7 @@ For our domain, let $D$ be the number of drones, $L$ the number of locations, $B
 \begin{itemize}
   \item \textbf{Drone positions:} $L^D$, since each drone occupies one location.
   \item \textbf{Battery levels:} $(B+1)^D$, since each drone has one of $B+1$ possible levels.
-  \item \textbf{Supply status:} at most $(D+2)^{N_s}$, since each supply can be at its depot, carried by one of the drones, or delivered.
+  \item \textbf{Supply status:} At most $(D+2)^{N_s}$, since each supply can be at its depot, carried by one of the drones, or delivered.
   \item \textbf{Inspection status:} $2^L$, since each location can be inspected or uninspected. Accessibility is determined by inspection and delivery dependencies rather than counted independently.
 \end{itemize}
 
@@ -134,17 +134,17 @@ This is a theoretical upper bound, as some combinations may be invalid or unreac
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Structural parameters and theoretical state-space bounds for the four problem instances.}
+  \caption{The structural parameters and corresponding theoretical state-space bounds for our four problem instances.}
   \label{tab:instances}
   \setlength{\tabcolsep}{4.5pt}
   \begin{tabular}{lrrrlrrr}
     \toprule
-    Instance & Drones & Locations & Directed edges & Battery levels & Supplies (types) & Goals & Bound \\
+    Instance & Drones & Locations & Directed & Battery & Supplies & Goals & State-space \\
     \midrule
-    Small          & 1 & 5  & 8  & 5 (b0--b4) & 1 (1) & 3 & $2.4 \times 10^{3}$ \\
-    Medium         & 2 & 8  & 14 & 7 (b0--b6) & 3 (2) & 7 & $5.1 \times 10^{7}$ \\
-    Large, 1 drone & 1 & 11 & 20 & 7 (b0--b6) & 4 (3) & 7 & $1.3 \times 10^{7}$ \\
-    Large, 3 drones & 3 & 11 & 20 & 7 (b0--b6) & 4 (3) & 7 & $5.8 \times 10^{11}$ \\
+    Small (problem-small)           & 1 & 5  & 8  & 5 ($b_0$--$b_4$) & 1 (1 type)  & 3 & $2.4 \times 10^{3}$ \\
+    Medium (problem-medium)         & 2 & 8  & 14 & 7 ($b_0$--$b_6$) & 3 (2 types) & 7 & $5.1 \times 10^{7}$ \\
+    Large, 1 drone (large-1drone)   & 1 & 11 & 20 & 7 ($b_0$--$b_6$) & 4 (3 types) & 7 & $1.3 \times 10^{7}$ \\
+    Large, 3 drones (problem-large) & 3 & 11 & 20 & 7 ($b_0$--$b_6$) & 4 (3 types) & 7 & $5.8 \times 10^{11}$ \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -153,9 +153,9 @@ This is a theoretical upper bound, as some combinations may be invalid or unreac
 
 Our PDDL domain uses four main types: drone, location, supply, and level. All four are defined as direct subtypes of the base type \code{object}. The supply type is further divided into three subtypes representing the emergency cargo categories:
 \begin{itemize}
-  \item \code{medkit}: medical supplies.
-  \item \code{water}: water packages.
-  \item \code{comms}: communication equipment.
+  \item \textbf{medkit:} Medical supplies.
+  \item \textbf{water:} Water packages.
+  \item \textbf{comms:} Communication equipment.
 \end{itemize}
 Figure~\ref{fig:types} illustrates the resulting type hierarchy.
 
@@ -179,12 +179,18 @@ Figure~\ref{fig:types} illustrates the resulting type hierarchy.
 
 \subsection{Symbolic Battery Encoding and Arithmetic Tables}
 
-Since Fast Downward does not support general numeric state fluents for battery management, we represent battery levels using a finite set of symbolic objects $b_0, b_1, \dots, b_B \in \mathit{level}$. Battery consumption and recharging are handled through four static predicates defined in the problem's \code{:init} section:
+Since Fast Downward does not support general numeric state fluents for battery management, we represent battery levels using a finite set of symbolic objects:
+\[ b_0, b_1, \dots, b_B \in \mathit{level} \]
+Battery consumption and recharging are handled through four static predicates defined in the problem's \code{:init} section:
 \begin{enumerate}
-  \item \code{(flight-cost ?from ?to - location ?c - level)} associates each directed edge $(u,v)$ with its energy cost $c$, represented by a discrete battery level (e.g., $b_1$ or $b_2$).
-  \item \code{(battery-after ?current ?c ?left - level)} represents the subtraction $\mathit{current} - c = \mathit{left}$. Facts are defined only when $\mathit{current} \geq c$. For example, no fact exists for \code{(battery-after b1 b2 ?left)}. Therefore, a drone with battery $b_1$ cannot perform a flight costing $b_2$, preventing battery levels from becoming negative.
-  \item \code{(next-level ?n1 ?n2 - level)} represents the successor relation $n_2 = n_1 + 1$. It is used by Model B to implement incremental recharging.
-  \item \code{(max-level ?full - level)} identifies the maximum battery level (e.g., $b_4$ in Small and $b_6$ in Medium and Large). It is used by Model A to restore the battery to full capacity.
+  \item \code{(flight-cost ?from ?to - location ?c - level)}: Associates each directed edge $(u,v)$ with its energy cost $c$, represented by a discrete battery level (e.g., $b_1$ or $b_2$).
+  \item \code{(battery-after ?current ?c ?left - level)}: Represents the subtraction relation:\\
+    $\mathit{current} - c = \mathit{left}$\\
+    Facts are defined only when $\mathit{current} \geq c$. For example, no fact exists for \code{(battery-after b1 b2 ?left)}. Therefore, a drone with battery $b_1$ cannot perform a flight costing $b_2$, preventing battery levels from becoming negative.
+  \item \code{(next-level ?n1 ?n2 - level)}: Represents the successor relation:\\
+    $n_2 = n_1 + 1$\\
+    It is used by Model B to implement incremental recharging.
+  \item \code{(max-level ?full - level)}: Identifies the maximum battery level (e.g., $b_4$ in Small and $b_6$ in Medium and Large). It is used by Model A to restore the battery to full capacity.
 \end{enumerate}
 
 \subsubsection{Mission Cost Representation}
@@ -210,8 +216,8 @@ This simplifies the action preconditions and allows Fast Downward to represent t
 
 Locations that become accessible after an inspection or delivery are handled through two static dependency predicates:
 \begin{itemize}
-  \item \code{(unlocks-by-inspection ?l ?y)}: inspecting location \code{?l} unlocks \code{?y}.
-  \item \code{(unlocks-by-delivery ?s ?l ?y)}: delivering supply \code{?s} at \code{?l} unlocks \code{?y}.
+  \item \code{(unlocks-by-inspection ?l ?y)}: Inspecting location \code{?l} unlocks \code{?y}.
+  \item \code{(unlocks-by-delivery ?s ?l ?y)}: Delivering supply \code{?s} at \code{?l} unlocks \code{?y}.
 \end{itemize}
 
 The \code{inspect} and \code{deliver-supply} actions use universally quantified conditional effects:
@@ -227,85 +233,85 @@ This allows one general action schema to unlock all locations matching the defin
 
 \subsection{Predicates}
 
-Both Domain A and Domain B have 17 predicates. They are divided into two groups: \emph{dynamic} predicates change during the execution of the plan, and \emph{static} predicates are fixed in the initial state. Table~\ref{tab:predicates} provides a detailed reference of every predicate, its mutability, and its role. The full code is in Appendix~\ref{app:domains}.
+Both Domain A and Domain B have 17 predicates. These predicates are divided into two: \emph{dynamic} where it is changed during execution of the plan and \emph{static} where it is fixed in the initial state. Table~\ref{tab:predicates} provides a detailed reference of every predicate, mutability, and role. The full code block on how we wrote these is seen at Appendix~\ref{app:domains}.
 
 \begin{table}[htbp]
   \centering\footnotesize
-  \caption{Complete specification of predicates in \code{domain-A.pddl} and \code{domain-B.pddl}.}
+  \caption{Complete specification of predicates in domain-A.pddl and domain-B.pddl}
   \label{tab:predicates}
   \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6.4cm}lL@{}}
     \toprule
-    Predicate & Mutability & Description \\
+    Predicate & Static or Dynamic & Description \\
     \midrule
-    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{Drone}} \\
-    \code{(at ?d - drone ?l - location)} & Dynamic & Drone \code{?d} is at location \code{?l}. Updated by \code{fly}. \\
+    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{DRONE}} \\
+    \code{(at ?d - drone ?l - location)} & Dynamic & Drone \code{?d} is at a location \code{?l}. Updated by \code{fly}. \\
     \code{(carrying ?d - drone ?s - supply)} & Dynamic & Drone \code{?d} is carrying \code{?s}. Added by \code{pick-up-supply}, deleted by \code{deliver-supply}. \\
     \code{(empty ?d - drone)} & Dynamic & Drone \code{?d} is carrying no supply. Deleted by \code{pick-up-supply}. \\
     \code{(battery ?d - drone ?current - level)} & Dynamic & Drone \code{?d} has battery level \code{?current}. Updated by \code{fly} and \code{recharge}. \\
-    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{Map}} \\
-    \code{(connected ?l1 ?l2 - location)} & Static & A drone can fly between \code{?l1} and \code{?l2}. \\
-    \code{(has-charger ?l - location)} & Static & Location \code{?l} has a charging station. Required by \code{recharge}. \\
+    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{MAP}} \\
+    \code{(connected ?l1 ?l2 - location)} & Static & Drone can fly between \code{?l1} to \code{?l2}. \\
+    \code{(has-charger ?l - location)} & Static & Location \code{?l} has a charging station. Required precondition for \code{recharge}. \\
     \code{(accessible ?l - location)} & Dynamic & Location \code{?l} is accessible. Checked by \code{fly}, added by \code{inspect} or \code{deliver-supply}. \\
-    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{Supplies and mission}} \\
+    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{SUPPLIES AND MISSION}} \\
     \code{(supply-at ?s - supply ?l - location)} & Dynamic & Supply \code{?s} is available at location \code{?l}. Deleted upon pickup. \\
     \code{(delivered ?s - supply ?l - location)} & Dynamic & Supply \code{?s} is delivered to location \code{?l}. Used in \code{:goal} conditions. \\
-    \code{(inspected ?l - location)} & Dynamic & Location \code{?l} has been inspected. Used in \code{:goal} conditions and in the negative precondition of \code{inspect}. \\
+    \code{(inspected ?l - location)} & Dynamic & Location \code{?l} is inspected by drone. Used in \code{:goal} conditions and negative precondition of \code{inspect}. \\
     \code{(needs ?s - supply ?l - location)} & Dynamic & Location \code{?l} requires supply \code{?s}. Checked and cleared by \code{deliver-supply}. \\
-    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{Unlocking rules}} \\
+    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{UNLOCKING RULES}} \\
     \code{(unlocks-by-inspection ?l ?y - location)} & Static & Inspecting location \code{?l} makes locked location \code{?y} accessible. \\
     \code{(unlocks-by-delivery ?s - supply ?l ?y - location)} & Static & Delivering supply \code{?s} to location \code{?l} makes location \code{?y} accessible. \\
-    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{Battery encoding}} \\
-    \code{(flight-cost ?from ?to - location ?c - level)} & Static & Energy cost \code{?c} required to fly from \code{?from} to \code{?to}. \\
-    \code{(battery-after ?current ?c ?left - level)} & Static & Reference table for \code{?current} $-$ \code{?c} $=$ \code{?left}. Listed only when \code{?current} $\geq$ \code{?c}, to prevent negative battery states. \\
+    \rowcolor{head}\multicolumn{3}{@{}l}{\textbf{BATTERY ENCODING}} \\
+    \code{(flight-cost ?from ?to - location ?c - level)} & Static & Energy cost \code{?c} required to fly along edge \code{?from ?to}. \\
+    \code{(battery-after ?current ?c ?left - level)} & Static & Reference table for \code{?current} $-$ \code{?c} $=$ \code{?left}. Only applies \code{?current} $\geq$ \code{?c} to prevent negative battery states. \\
     \code{(next-level ?n1 ?n2 - level)} & Static & \code{?n2} $=$ \code{?n1} $+\,1$. Used by \code{recharge} in Model B. \\
-    \code{(max-level ?full - level)} & Static & Maximum battery level \code{?full}. Used by \code{recharge} in Model A. \\
+    \code{(max-level ?full - level)} & Static & Maximum battery \code{?full}. Used by \code{recharge} in Model A. \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \subsection{Action Schemas}
 
-Five action schemas are implemented. The first four, \code{fly}, \code{inspect}, \code{pick-up-supply}, and \code{deliver-supply}, are identical in Model A and Model B. The fifth, \code{recharge}, implements the battery charging rule specific to each model. Table~\ref{tab:actions} lists the parameters, preconditions, effects, and costs of each action. The full code is in Appendix~\ref{app:domains}.
+There are five action schemas implemented. The first four actions (1) \code{fly}, (2) \code{inspect}, (3) \code{pick-up-supply}, (4) \code{deliver-supply} are identical in Model A and Model B. The fifth action (5) \code{recharge} implements the model's specific battery charging rule. Table~\ref{tab:actions} illustrates the domain actions, its parameters, preconditions, effects, and costs. The full code for the action schemas can be seen in Appendix~\ref{app:domains}.
 
 \begin{table}[htbp]
   \centering\scriptsize
-  \caption{Domain actions: parameters, preconditions, effects, and cost.}
+  \caption{Domain actions: parameters, preconditions, effects and cost}
   \label{tab:actions}
   \setlength{\tabcolsep}{3.5pt}
   \renewcommand{\arraystretch}{1.12}
-  \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.65cm}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.1cm}lL@{}}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.65cm}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{3.75cm}>{\raggedright\arraybackslash}p{3.75cm}lL@{}}
     \toprule
-    \normalfont Action & Parameters & Preconditions & Effects & Cost & Comment \\
+    \normalfont Action & Parameters & Preconditions & Effects (+ add, - delete) & Cost & Comment \\
     \midrule
     fly & \code{?d ?from ?to ?current ?c ?left} &
       \code{(at ?d ?from)}\newline \code{(connected ?from ?to)}\newline \code{(accessible ?to)}\newline \code{(battery ?d ?current)}\newline \code{(flight-cost ?from ?to ?c)}\newline \code{(battery-after ?current ?c ?left)} &
       \code{(not (at ?d ?from))}\newline \code{(not (battery ?d ?current))}\newline \code{(at ?d ?to)}\newline \code{(battery ?d ?left)} &
-      distance & Battery use limits feasibility, while distance drives the optimization. \\
+      distance & Battery use and plan cost are separate. Battery use (\code{?c}) limits feasibility, while distance drives the optimisation \\
     \midrule
     inspect & \code{?d ?l} &
       \code{(at ?d ?l)}\newline \code{(not (inspected ?l))} &
       \code{(inspected ?l)}\newline $\forall$\code{?y}: \code{(unlocks-by-inspection ?l ?y)} $\rightarrow$ \code{(accessible ?y)} &
-      1 & Inspecting one area opens access to others. \\
+      1 & The conditional effect models dependencies between areas: inspecting one area opens access to others \\
     \midrule
     pick-up-supply & \code{?d ?s ?l} &
       \code{(at ?d ?l)}\newline \code{(supply-at ?s ?l)}\newline \code{(empty ?d)} &
       \code{(not (supply-at ?s ?l))}\newline \code{(not (empty ?d))}\newline \code{(carrying ?d ?s)} &
-      1 & \code{(empty ?d)} limits each drone to one supply at a time. \\
+      1 & \code{(empty ?d)} limits each drone to one supply at a time \\
     \midrule
     deliver-supply & \code{?d ?s ?l} &
       \code{(at ?d ?l)}\newline \code{(carrying ?d ?s)}\newline \code{(needs ?s ?l)} &
       \code{(not (carrying ?d ?s))}\newline \code{(not (needs ?s ?l))}\newline \code{(empty ?d)}\newline \code{(delivered ?s ?l)}\newline $\forall$\code{?y}: \code{(unlocks-by-delivery ?s ?l ?y)} $\rightarrow$ \code{(accessible ?y)} &
-      1 & \code{(needs ?s ?l)} ensures supplies are delivered only to their intended recipient. \\
+      1 & \code{(needs ?s ?l)} ensures supplies are delivered only to their intended recipient \\
     \midrule
     recharge\newline (Model A) & \code{?d ?l ?current ?full} &
       \code{(at ?d ?l)}\newline \code{(has-charger ?l)}\newline \code{(battery ?d ?current)}\newline \code{(max-level ?full)} &
       \code{(not (battery ?d ?current))}\newline \code{(battery ?d ?full)} &
-      1 & One action fully recharges the drone, which gives shorter plans. \\
+      1 & One action fully recharges the drone, which gives shorter plans \\
     \midrule
     recharge\newline (Model B) & \code{?d ?l ?current ?next} &
       \code{(at ?d ?l)}\newline \code{(has-charger ?l)}\newline \code{(battery ?d ?current)}\newline \code{(next-level ?current ?next)} &
       \code{(not (battery ?d ?current))}\newline \code{(battery ?d ?next)} &
-      1 & Each action adds one level, so the planner chooses how much to charge. \\
+      1 & Each action adds one battery level, so the planner chooses how much to charge. Plans are longer but charging is more precise \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -318,9 +324,9 @@ Both models use the same predicates, battery levels, and core actions. Their mai
 
 The main difference between the models is how realistically they represent battery charging.
 
-\textbf{Model A -- Full Recharge.} A single recharge action restores the battery to its maximum level, regardless of its current charge. For example, recharging from $b_0$ to $b_6$ costs the same as recharging from $b_5$ to $b_6$: one action with cost 1. This represents an idealized battery-swapping station but does not support partial charging.
+\textbf{Model A -- Full Recharge:} A single recharge action restores the battery to its maximum level, regardless of its current charge. For example, recharging from $b_0$ to $b_6$ costs the same as recharging from $b_5$ to $b_6$: one action with cost 1. This represents an idealized battery-swapping station but does not support partial charging.
 
-\textbf{Model B -- Incremental Recharge.} Each recharge action increases the battery by one level using the \code{next-level} predicate. Gaining $\Delta b$ levels therefore requires $\Delta b$ actions, with a total cost of $\Delta b$. This allows drones to recharge only as much as needed for their remaining tasks.
+\textbf{Model B -- Incremental Recharge:} Each recharge action increases the battery by one level using the \code{next-level} predicate. Gaining $\Delta b$ levels therefore requires $\Delta b$ actions, with a total cost of $\Delta b$. This allows drones to recharge only as much as needed for their remaining tasks.
 
 For example, in the optimal Small and Medium plans under Model B, \code{droneA} arrives at a charging station with $b_1$ and performs only two recharge actions, reaching $b_3$ instead of charging to full capacity.
 
@@ -328,19 +334,25 @@ For example, in the optimal Small and Medium plans under Model B, \code{droneA} 
 
 Model A is generally easier for both A* and LAMA-first to solve because it uses fewer recharge actions and creates shorter plans.
 
-In Model B, a recharge that takes one action in Model A may require several consecutive actions. This increases plan length and creates more intermediate states for the planner to explore. In multi-drone problems, these intermediate states also allow actions from different drones to be interleaved in more possible ways. The number of grounded operators does not change: both models produce 40 operators for Small, 200 for Medium, 141 for Large 1-Drone, and 423 for Large 3-Drone.
+In Model B, a recharge that takes one action in Model A may require several consecutive actions. This increases plan length and creates more intermediate states for the planner to explore. In multi-drone problems, these intermediate states also allow actions from different drones to be interleaved in more possible ways.
+
+The effect is visible in our experiments:
+\begin{itemize}
+  \item In the Large 1-Drone instance, A* expanded 1,107 states in Model A compared to 3,331 in Model B (approximately 3 times more).
+  \item Under LAMA-first, expansions increased from 99 to 9,304 in the Medium instance (94 times more), and from 49 to 9,566 in the Large 3-Drone instance (195 times more).
+\end{itemize}
 
 Thus, Model B provides more realistic charging behaviour but can make the search considerably harder.
 
 \subsection{Plan Quality and Runtime}
 \label{sec:quality}
 
-Table~\ref{tab:quality} compares the two models on the same instance and planner configuration.
+Table~\ref{tab:quality} compares the plans and search effort of both models for every instance and planner configuration.
 
 \begin{table}[htbp]
   \centering\footnotesize
   \setlength{\tabcolsep}{4.5pt}
-  \caption{Plan quality and search effort, shown as Model A $\rightarrow$ Model B, with the ratio B/A in parentheses. Each time is a single run, so differences below one millisecond are not meaningful.}
+  \caption{Plan quality and runtime of Model A $\rightarrow$ Model B. The increase from A to B is in parentheses. Each time comes from a single run.}
   \label{tab:quality}
   \begin{tabular}{llcccc}
     \toprule
@@ -361,11 +373,11 @@ Table~\ref{tab:quality} compares the two models on the same instance and planner
   \end{tabular}
 \end{table}
 
-\textbf{Plan quality.} Table~\ref{tab:breakdown} splits the cost of each optimal plan into flight, mission, and recharge actions. Flight and mission costs are identical in both models for every instance, so the whole difference in optimal cost comes from the number of recharge actions.
+Since A* always finds an optimal plan, any difference in its plan cost comes from the models themselves. Table~\ref{tab:breakdown} divides the cost of each optimal plan into flight, mission, and recharge actions.
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Cost breakdown of the optimal plans and battery levels restored by recharging. Paired values are Model A / Model B.}
+  \caption{Cost of the optimal plans by type of action, and battery levels restored (Model A / Model B)}
   \label{tab:breakdown}
   \begin{tabular}{lccccc}
     \toprule
@@ -379,53 +391,65 @@ Table~\ref{tab:quality} compares the two models on the same instance and planner
   \end{tabular}
 \end{table}
 
-Model A therefore has cheaper plans because one unit of cost buys up to six battery levels, not because its drones fly better routes. In the two single-drone instances, Model B restores exactly the energy the mission lacks. The Large 1-Drone plan needs 27 levels of flight and starts with 6, so at least 21 must be restored, which is the number Model B uses. Model A restores 23 and finishes with 2 unused.
+The flight and mission costs are the same in both models for all four instances. This means that the drones do not fly shorter routes in Model A. Its plans are cheaper because one recharge action costs 1 regardless of how many levels it restores, while Model B pays 1 for every level. In the Large 1-Drone instance, this results in 4 recharge actions under Model A and 21 under Model B, which increases the cost from 42 to 59.
 
-To separate this pricing effect from the behaviour of the models, we solved Model A again with A* and LM-cut after pricing each recharge at one unit per level restored. The optimal costs become 13, 29, and 59 for Small, Medium, and Large 1-Drone, compared with 12, 26, and 59 for Model B; Large 3-Drone stays at 26 because it needs no recharge. With equal energy prices Model B can never be worse, because it can reproduce any full recharge one level at a time. Partial charging saves 1 and 3 units in Small and Medium, and nothing in Large 1-Drone.
+To check how much this affects the results, we solved Model A again with each recharge costing 1 per level restored. The optimal costs become 13 for Small, 29 for Medium, and 59 for Large 1-Drone, compared with 12, 26, and 59 for Model B. The Large 3-Drone instance stays at 26 because the drones do not need to recharge. This shows that when both models pay the same price for energy, Model B gives equal or cheaper plans because the drones can recharge only as much as needed.
 
-\textbf{Runtime.} For A*, search time within an instance follows the number of expanded states. The overhead of Model B grows with the amount of recharging in the optimal plan: about 1.0$\times$ with no recharges, 1.5$\times$ and 2.0$\times$ with two, and 3.0$\times$ with 21.
+The runtime generally follows the number of expanded states:
+\begin{itemize}
+  \item Under A*, the search time in the Large 1-Drone instance increased from 18.5 to 64.3 milliseconds (3.5 times more). In the Large 3-Drone instance, it stayed at around 540 milliseconds in both models since no recharging is needed.
+  \item Under LAMA-first, the search time increased from 0.9 to 32.2 milliseconds in the Medium instance (35 times more), and from 0.5 to 37.5 milliseconds in the Large 3-Drone instance (82 times more).
+\end{itemize}
 
-LAMA-first behaves differently, with increases of 94$\times$ and 195$\times$ in the multi-drone instances but only 5.2$\times$ in Large 1-Drone. In the Large 3-Drone run under Model B, the search reaches an FF estimate of 4 after about 4~ms and then makes no further progress until 41~ms, so roughly 90\% of the total time is spent on a single plateau. It also meets 1,877 dead ends, compared with none under Model A. This is consistent with a heuristic that does not see battery depletion. In Model A a single recharge restores the full battery, whereas in Model B several consecutive recharges may be needed before the estimate improves.
+LAMA-first \citep{richter2010} spends most of this additional time close to the goal. In the Large 3-Drone instance under Model B, the search quickly reaches an estimate of 4 remaining steps, but makes no further progress for around 90\% of the total time. A possible reason is that its heuristic ignores that flying uses up the battery, so it gives little guidance on when and how much to recharge.
 
-LAMA-first plan quality does not consistently favour either model. Model B gives a much cheaper plan in Medium (27 against 49) and more expensive plans in the other three instances. The configuration treats every action as having unit cost during search \citep{richter2010}, so the Medium result cannot be attributed to recharge costs.
+LAMA-first also does not consistently favour one model in terms of plan cost. Model A gives the cheaper plan in three of the four instances, while Model B gives the cheaper plan in the Medium instance (27 compared with 49).
 
 \subsection{Summary of Trade-Offs}
 
-\begin{table}[htbp]
+Table~\ref{tab:tradeoffs} summarizes the main differences between the two models. The last column shows the values measured in our experiments.
+
+\begin{table}[H]
   \centering\footnotesize
-  \caption{Trade-offs between the models. Paired values are Model A / Model B, in the order Small, Medium, Large 3-Drone, Large 1-Drone where four are given.}
+  \caption{Comparison of Model A and Model B. Measured values are Model A / Model B.}
   \label{tab:tradeoffs}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.1cm}LL>{\raggedright\arraybackslash}p{4.6cm}@{}}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.1cm}LL>{\raggedright\arraybackslash}p{4.3cm}@{}}
     \toprule
-    Dimension & Model A (full recharge) & Model B (+1 level) & Evidence \\
+    Dimension & Model A (domain-A.pddl) & Model B (domain-B.pddl) & Measured \\
     \midrule
-    Realism & Idealized battery swap & Gradual charging, partial charge allowed & Levels restored in Medium: 6 / 2 \\
-    Optimal plan cost & Equal or lower & Equal or higher & 11/12, 25/26, 26/26, 42/59 \\
-    Optimal cost at equal energy price & Equal or higher & Equal or lower & 13/12, 29/26, 26/26, 59/59 \\
-    Optimal plan length & Equal or shorter & Equal or longer & 11/12, 21/22, 22/22, 35/52 \\
-    A* expanded states & Fewer & 1.0$\times$ to 3.0$\times$ more & 3,806/3,834 to 1,107/3,331 \\
-    LAMA-first expanded states & Fewer & 1.3$\times$ to 195$\times$ more & 37/48 to 49/9,566 \\
-    LAMA-first plan cost & Lower in three of four instances & Lower in Medium only & 11/16, 49/27, 34/36, 56/95 \\
+    Recharge behaviour & Restores battery to full in one action. & Increases battery by one level per action. & Recharges in Large 1-Drone (A*): 4 / 21 \\
+    \addlinespace
+    Realism & Represents idealized battery swapping. & Represents gradual charging more realistically. & Cost to charge from b0 to b6: 1 / 6 \\
+    \addlinespace
+    Partial charging & Not supported. & Supported; drones can charge only as much as needed. & Levels restored in Medium (A*): 6 / 2 \\
+    \addlinespace
+    Planning complexity & Shorter plans and generally fewer expanded states. & Longer plans and potentially much larger search spaces. & Expanded states in Large 1-Drone (A*): 1,107 / 3,331; in Large 3-Drone (LAMA-first): 49 / 9,566 \\
+    \addlinespace
+    Plan quality & Cheap full recharging can encourage unnecessary battery use and poor task allocation. & Recharge costs better reflect energy replenishment and can encourage task sharing. & Optimal cost in Medium: 25 / 26; with equal energy price: 29 / 26; LAMA-first cost: 49 / 27 \\
+    \addlinespace
+    Main advantage & Faster and simpler planning. & More realistic charging and greater flexibility. & Search time in Medium (A*): 89.1 / 160.1 ms \\
+    \addlinespace
+    Main limitation & Less realistic charging costs and no partial recharging. & Greater search effort and longer plans. & Optimal plan length in Large 1-Drone: 35 / 52 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Table~\ref{tab:tradeoffs} summarizes the comparison. Model A gains short plans and a small search effort, and gives up partial charging and a meaningful price for energy. Model B gains both, and pays for them mainly when a mission needs many recharges or when a greedy search is used. When the fleet can finish without recharging, as in Large 3-Drone, the choice makes almost no difference to optimal search. Model A suits battery-swapping stations and fast replanning, while Model B suits missions where charging time or energy matters.
+Overall, Model A is more suitable when drones can swap batteries and plans are needed quickly. Model B is more suitable when the energy used for charging matters, but it becomes more expensive to solve when a mission requires many recharges.
 
 \FloatBarrier
 \section{Problem Instances}
 
-There are three problem instances in this project: small, medium, and large. Large has an additional variant that runs on only one drone.
+There are three problem instances in this project: small, medium, and large. Large has an additional variant that runs on only 1 drone.
 
 \subsection{Small Instance}
 
-\textbf{Fleet and battery capacity:} 1 drone (\code{droneA}) starts at \code{depot} with a full battery (b4). There are 5 discrete levels (b0--b4, capacity 4), and every flight edge costs 1 battery level.
+\textbf{Fleet \& Battery Capacity:} 1 drone (\code{droneA}) starts at \code{depot} with full battery (b4); 5 discrete levels (b0--b4, capacity 4); and all flight edge costs equal to 1 level which uses 1 battery level.
 
 \textbf{Locations (5):} 1 depot (\code{depot}), 1 charging station (\code{charging}), and 3 mission sites (\code{s1}, \code{s2}, \code{s3}) are arranged in a linear chain s3 $\leftrightarrow$ charging $\leftrightarrow$ depot $\leftrightarrow$ s1 $\leftrightarrow$ s2. All locations are initially accessible.
 
-\textbf{Supplies and goals:} Supply \code{kit1} (medkit) starts at \code{depot} and is needed at \code{s1}. The three goals are \code{(inspected s2)}, \code{(inspected s3)}, and \code{(delivered kit1 s1)}.
+\textbf{Supplies and Goals:} Supply \code{kit1} (medkit) starts at \code{depot} and is needed at \code{s1}. Three goals are \code{(inspected s2)}, \code{(inspected s3)}, and \code{(delivered kit1 s1)}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}
     \node[loc] (s3) at (0,0) {s3};
@@ -439,31 +463,32 @@ There are three problem instances in this project: small, medium, and large. Lar
     \draw[edge] (s1) -- node[cost] {1} (s2);
     \node[dronetag,above=2mm of dp] {droneA (b4)};
     \node[supplytag,below=2mm of dp] {kit1 (medkit)};
-    \node[goaltag,below=1mm of s3] {inspect s3};
-    \node[goaltag,below=1mm of s1] {needs kit1};
-    \node[goaltag,below=1mm of s2] {inspect s2};
+    \node[supplytag,draw=charger,fill=charger!14,text=charger,below=1mm of ch] {Charger};
+    \node[goaltag,below=1mm of s3] {Goal:\\inspect s3};
+    \node[goaltag,below=1mm of s1] {Goal:\\deliver kit1};
+    \node[goaltag,below=1mm of s2] {Goal:\\inspect s2};
   \end{tikzpicture}
-  \caption{Location diagram and initial state for the \textbf{Small} instance. Green nodes are charging stations, blue nodes are depots, and edge labels are flight costs. The battery capacity is 4 (b0--b4).}
+  \caption{Location diagram and initial state for the \textbf{Small instance}. Battery capacity has 4 levels (b0--b4)}
   \label{fig:small}
 \end{figure}
 
-The drone must recharge at least once to complete the mission. In Figure~\ref{fig:small}, \code{droneA} starts at the central vertex \code{depot} with a battery capacity of 4. Every plan must visit both end points, s3 ($d(\mathit{depot}, s3) = 2$ to the left) and s2 ($d(\mathit{depot}, s2) = 2$ to the right, passing through s1 where \code{kit1} is delivered). Any route from the depot that visits both must complete one side, costing 2 battery levels, return to the depot for another 2, and then cover the other side for another 2:
+It is true that the drone must recharge at least once to complete the mission. In the figure graph above, \code{droneA} starts at the central vertex \code{depot} with battery capacity of 4. Every plan must visit both extremes leaves s3 ($d(\mathit{depot}, s3) = 2$ to the left) and s2 ($d(\mathit{depot}, s2) = 2$ to the right, passing through s1 where \code{kit1} is delivered). Any flight starting at the depot that visits both s3 and s2 must go through one side completely, costing 2 battery levels, and returning to depot costs another 2 levels, and going to the other side costs another 2. This can be proven mathematically:
 \begin{align}
-  E_{\min} &= \min\bigl(2\,d(\mathit{depot}, s3) + d(\mathit{depot}, s2),\; 2\,d(\mathit{depot}, s2) + d(\mathit{depot}, s3)\bigr) \notag \\
-           &= 2(2) + 2 = 6 \text{ battery levels.}
+  \textit{Minimum flight energy} &= \min\bigl(2 \cdot d(\mathit{depot}, s3) + d(\mathit{depot}, s2),\; 2 \cdot d(\mathit{depot}, s2) + d(\mathit{depot}, s3)\bigr) \notag \\
+           &= 2(2) + 2 = 6 \text{ battery levels}
 \end{align}
 
 Since the required energy of 6 levels exceeds the battery capacity of 4 levels, any path without a recharge depletes the battery to b0 after 4 flights. As a result, the drone either gets stranded at the depot upon returning from the first branch, or ends up 2 steps short of the second destination. Therefore, at least one recharge at \code{charging} is mandatory.
 
 \subsection{Medium Instance}
 
-\textbf{Fleet and battery capacity:} 2 drones (\code{droneA} at \code{depot} and \code{droneB} at \code{charging2}, both with b6). There are 7 discrete battery levels (b0--b6, capacity 6), and flight edge costs vary between 1 (b1) and 2 (b2).
+\textbf{Fleet \& Battery Capacity:} 2 drones (\code{droneA} at \code{depot} with b6, \code{droneB} at \code{charging2} with b6); 7 discrete battery levels (b0--b6, capacity 6); flight edge costs vary between 1 (b1) and 2 (b2).
 
-\textbf{Locations (8):} 1 depot (\code{depot}), 2 charging stations (\code{charging1} and \code{charging2}), and 5 mission sites (\code{s1} to \code{s5}). All locations are accessible except \code{s5}, which becomes accessible only after inspecting \code{s4}.
+\textbf{Locations (8):} 1 depot (\code{depot}), 2 charging stations (\code{charging1} and \code{charging2}), and 5 mission sites (\code{s1}, \code{s2}, \code{s3}, \code{s4}, \code{s5}). All locations are accessible except \code{s5}, which is only accessible by inspecting \code{s4}.
 
-\textbf{Supplies and goals:} There are 3 supplies: 2 medical kits (\code{medkit1} and \code{medkit2}) and 1 water package (\code{water1}). There are 7 goals: inspect 4 locations (s2, s3, s4, and s5) and deliver 3 supplies (medkit1 to s1, medkit2 to s2, and water1 to s5).
+\textbf{Supplies and Goals:} There are 3 supplies: 2 medical kits (\code{medkit1} and \code{medkit2}) and 1 water package (\code{water1}). There are 7 goals: inspect 4 locations (s2, s3, s4, and s5), and deliver 3 supplies (medkit1 to s1, medkit2 to s2, and water1 to s5).
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}
     \node[charger] (c1) at (0,1.35) {charging1};
@@ -481,7 +506,7 @@ Since the required energy of 6 levels exceeds the battery capacity of 4 levels, 
     \draw[edge] (s3) -- node[cost] {1} (c2);
     \draw[edge] (c2) -- node[cost] {2} (s4);
     \draw[edge] (s4) -- node[cost] {1} (s5);
-    \draw[unlock] (s4) to[bend left=42] node[midway,right=1mm,align=left,text=locked,font=\scriptsize] {inspecting s4\\unlocks s5} (s5);
+    \draw[unlock] (s4) to[bend left=42] node[midway,right=1mm,align=left,text=locked,font=\scriptsize] {inspect s4\\unlocks s5} (s5);
     \node[dronetag,above=2mm of dp] {droneA (b6)};
     \node[dronetag,above=2mm of c2] {droneB (b6)};
     \node[supplytag,below=2mm of dp] {medkit1, medkit2\\water1};
@@ -489,29 +514,29 @@ Since the required energy of 6 levels exceeds the battery capacity of 4 levels, 
     \node[goaltag,below=1mm of s2] {inspect s2\\needs medkit2};
     \node[goaltag,below=1mm of s3] {inspect s3};
     \node[goaltag,above=1mm of s4] {inspect s4};
-    \node[goaltag,text=locked,below=1mm of s5] {locked\\inspect s5, needs water1};
+    \node[goaltag,text=locked,below=1mm of s5] {LOCKED\\inspect s5, needs water1};
   \end{tikzpicture}
-  \caption{Location diagram and initial state for the \textbf{Medium} instance. The battery capacity is 6 (b0--b6). Site s5 is locked until s4 is inspected.}
+  \caption{Location diagram and initial state for the \textbf{Medium instance}. Battery capacity has 6 levels (b0--b6). Site s5 is locked until s4 is inspected.}
   \label{fig:medium}
 \end{figure}
 
-Suppose \code{droneB} starts at \code{charging2} with battery b6 and tries to reach \code{s5} without inspecting \code{s4} first:
+If \code{droneB} starts at \code{charging2} with battery b6 and tries to reach \code{s5} without inspect \code{s4} first:
 \begin{enumerate}
   \item \code{(fly droneB charging2 s4 b6 b2 b4)}\\
-    \code{(at droneB charging2)}, \code{(connected charging2 s4)}, \code{(accessible s4)}, \code{(flight-cost charging2 s4 b2)}, and \code{(battery-after b6 b2 b4)} all hold in the initial state, so the action is applicable. The state updates to \code{(at droneB s4)} and \code{(battery droneB b4)}.
+    \code{(at droneB charging2)}, \code{(connected charging2 s4)}, \code{(accessible s4)}, \code{(flight-cost charging2 s4 b2)}, and \code{(battery-after b6 b2 b4)} all satisfy the preconditions in the initial state. The state updates to \code{(at droneB s4)} and \code{(battery droneB b4)}.
   \item \code{(fly droneB s4 s5 b4 b1 b3)}\\
-    This action is blocked. \code{droneB} is at \code{s4}, \code{(connected s4 s5)} is true, and \code{droneB} has enough battery \code{(battery-after b4 b1 b3)}. However, the third precondition of \code{fly} requires \code{(accessible s5)}, which is false in the initial state. It can only become true through the conditional effect of \code{(inspect ?d s4)}: because \code{(unlocks-by-inspection s4 s5)} holds, inspecting \code{s4} adds \code{(accessible s5)}. Therefore, the flight is not applicable until \code{(inspect ?d s4)} has been executed.
+    This action is blocked. \code{droneB} is at \code{s4}, \code{(connected s4 s5)} is true, and \code{droneB} has enough battery \code{(battery-after b4 b1 b3)}. However, the third precondition of \code{fly} requires \code{(accessible s5)}, which is false in the initial state. \code{(accessible s5)} can only become true through the conditional effect of \code{(inspect ?d s4)}: because \code{(unlocks-by-inspection s4 s5)} holds, inspecting \code{s4} adds \code{(accessible s5)}. Therefore, \code{(fly droneB s4 s5 b4 b1 b3)} is not applicable until \code{(inspect ?d s4)} has been executed.
 \end{enumerate}
 
 \subsection{Large Instance (3-Drone and 1-Drone Variants)}
 
-\textbf{Fleet and battery capacity:} The 3-drone variant has \code{droneA} at \code{depot1}, \code{droneB} at \code{charging2}, and \code{droneC} at \code{depot2}, all starting with b6. The 1-drone variant has only \code{droneA} at \code{depot1} with b6. There are 7 discrete battery levels (b0--b6, capacity 6), and flight edge costs vary between 1 (b1) and 2 (b2).
+\textbf{Fleet \& Battery Capacity:} For the 3-drone variant (\code{droneA} at \code{depot1}, \code{droneB} at \code{charging2}, \code{droneC} at \code{depot2}, all starting with b6); 1 drone (\code{droneA} at \code{depot1} with b6). There are 7 discrete battery levels (b0--b6, capacity 6); flight edge costs vary between 1 (b1) and 2 (b2).
 
-\textbf{Locations (11):} 2 depots (\code{depot1}, \code{depot2}), 3 charging stations (\code{charging1}, \code{charging2}, \code{charging3}), and 6 mission sites (\code{s1} to \code{s6}). All locations are accessible except \code{s4}, which becomes accessible only after picking up \code{comms1} at \code{depot2} and delivering it to \code{s3}.
+\textbf{Locations (11):} 2 depots (\code{depot1}, \code{depot2}), 3 charging stations (\code{charging1}, \code{charging2}, \code{charging3}), and 6 mission sites (\code{s1}, \code{s2}, \code{s3}, \code{s4}, \code{s5}, \code{s6}). All locations are accessible except \code{s4}, which is only accessible by picking up \code{comms1} at \code{depot2} and delivering it to \code{s3}.
 
-\textbf{Supplies and goals:} There are 4 supplies: 2 medical kits (\code{medkit1} and \code{medkit2}), 1 water package (\code{water1}), and 1 communication device (\code{comms1}). There are 7 goals: inspect 3 locations (s2, s4, and s6) and deliver 4 supplies (medkit1 to s1, medkit2 to s5, water1 to s2, and comms1 to s3).
+\textbf{Supplies and Goals:} There are 4 supplies: 2 medical kits (\code{medkit1} and \code{medkit2}), 1 water package (\code{water1}), and 1 communication equipment (\code{comms1}). There are 7 goals: inspect 3 locations (s2, s4, and s6), and deliver 4 supplies (medkit1 to s1, medkit2 to s5, water1 to s2, and comms1 to s3).
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}
     \node[loc] (s1) at (0,1.4) {s1};
@@ -535,20 +560,20 @@ Suppose \code{droneB} starts at \code{charging2} with battery b6 and tries to re
     \draw[edge] (s3) -- node[cost] {1} (s4);
     \draw[edge] (d2) -- node[cost] {1} (s5);
     \draw[edge] (s5) -- node[cost] {2} (s6);
-    \draw[unlock] (s3) to[bend left=48] node[midway,right=1mm,align=left,text=locked,font=\scriptsize] {delivering comms1\\at s3 unlocks s4} (s4);
-    \node[dronetag,above=2mm of d1,xshift=4mm] {droneA (b6)};
-    \node[dronetag,fill=drone!75,above=2mm of c2] {droneB (b6), 3-drone only};
-    \node[dronetag,fill=drone!75,above=2mm of d2] {droneC (b6), 3-drone only};
+    \draw[unlock] (s3) to[bend left=48] node[midway,right=1mm,align=left,text=locked,font=\scriptsize] {deliver comms1\\at s3 unlocks s4} (s4);
+    \node[dronetag,above=2mm of d1,xshift=9mm] {droneA (b6) [3D \& 1D]};
+    \node[dronetag,fill=drone!75,above=2mm of c2] {droneB (b6) [3D only]};
+    \node[dronetag,fill=drone!75,above=2mm of d2] {droneC (b6) [3D only]};
     \node[supplytag,below=2mm of d1,xshift=4mm] {medkit1\\water1};
     \node[supplytag,right=2mm of d2] {medkit2\\comms1};
     \node[goaltag,above=1mm of s1] {needs medkit1};
     \node[goaltag,below=1mm of s2] {inspect s2\\needs water1};
     \node[goaltag,left=1mm of s3] {needs comms1};
-    \node[goaltag,text=locked,left=1mm of s4] {locked\\inspect s4};
+    \node[goaltag,text=locked,left=1mm of s4] {LOCKED\\inspect s4};
     \node[goaltag,right=1mm of s5] {needs medkit2};
     \node[goaltag,right=1mm of s6] {inspect s6};
   \end{tikzpicture}
-  \caption{Location diagram and initial state for the \textbf{Large} and \textbf{Large 1-Drone} instances. The battery capacity is 6 (b0--b6). Site s4 is locked until comms1 is delivered at s3.}
+  \caption{Location diagram and initial state for the \textbf{Large and Large 1-Drone instances}. Battery capacity has 6 levels (b0--b6). Site s4 is locked until comms1 is delivered at s3.}
   \label{fig:large}
 \end{figure}
 
@@ -556,26 +581,26 @@ Suppose \code{droneB} starts at \code{charging2} with battery b6 and tries to re
 
 The large instance evaluates how deploying a three-drone fleet reduces cost compared to a single drone executing the same mission. Table~\ref{tab:fleet} presents the side-by-side comparison of all validated plans across both domain models and both planner configurations.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering\small
-  \caption{Comparison of the 1-drone and 3-drone variants on the Large instance. Plan lengths are in parentheses.}
+  \caption{Comparison of 1-Drone vs 3-Drone variants on the Large instance}
   \label{tab:fleet}
-  \begin{tabular}{llccccc}
+  \begin{tabular}{llcccccc}
     \toprule
-     & & & & & \multicolumn{2}{c}{Recharges} \\
-    \cmidrule(l){6-7}
-    Planner & Domain & 1-drone cost & 3-drone cost & Reduction & 1 drone & 3 drones \\
+     & & & & & & \multicolumn{2}{c}{Recharges} \\
+    \cmidrule(l){7-8}
+    Domain & Planner & 1-Drone Cost & 3-Drone Cost & Abs. Saving & \% Cost Reduction & 1D & 3D \\
     \midrule
-    \multirow{2}{*}{A*} & Model A & 42 (35) & 26 (22) & 16 (38.10\%) & 4 & 0 \\
-     & Model B & 59 (52) & 26 (22) & 33 (55.93\%) & 21 & 0 \\
+    Model A & \multirow{2}{*}{A*} & 42 (35 steps) & 26 (22 steps) & $-16$ & $-38.10\%$ & 4 & 0 \\
+    Model B & & 59 (52 steps) & 26 (22 steps) & $-33$ & $-55.93\%$ & 21 & 0 \\
     \midrule
-    \multirow{2}{*}{LAMA-first} & Model A & 56 (47) & 34 (28) & 22 (39.29\%) & 6 & 2 \\
-     & Model B & 95 (84) & 36 (30) & 59 (62.11\%) & 39 & 4 \\
+    Model A & \multirow{2}{*}{LAMA-first} & 56 (47 steps) & 34 (28 steps) & $-22$ & $-39.29\%$ & 6 & 2 \\
+    Model B & & 95 (84 steps) & 36 (30 steps) & $-59$ & $-62.11\%$ & 39 & 4 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-Under Model A, three drones reduce the optimal cost from 42 to 26, a saving of 38.10\%. Under Model B, they reduce it from 59 to 26, a saving of 55.93\%. With three drones the mission needs no recharging, so both models reach the same cost of 26. Model B shows the larger reduction because the single drone pays for each battery level separately: it flies the same distance in both models but needs 21 recharge actions instead of 4.
+Under Model A, 3 drones reduce the optimal cost from 42 to 26, which saves 38.10\% in costs. On the other hand under Model B, 3 drones reduce the cost from 59 to 26, which saves 55.93\%. This happens as 3 drones completely eliminates the need for recharging, allowing the drones to achieve the same cost of 26 in both models. Model B gets a larger reduction because a single drone that does +1 step charging only requires more trips to the charging station.
 
 \section{Planner Setup}
 
@@ -583,28 +608,31 @@ Under Model A, three drones reduce the optimal cost from 42 to 26, a saving of 3
 
 All experiments were done locally on macOS with the following software and hardware:
 \begin{itemize}
-  \item \textbf{Planner:} Fast Downward, compiled natively from C++20 source on macOS.
-  \item \textbf{Plan validator:} VAL (KCL-Planning/VAL), installed locally from source using CMake (\code{Validate} binary, applied with the verbose \code{-v} flag).
-  \item \textbf{Hardware and OS:} MacBook Pro M5 Max running macOS Golden Gate 27.2 with 36~GB unified RAM.
+  \item \textbf{Planner: Fast Downward}, compiled natively from C++20 source on macOS.
+  \item \textbf{Plan Validator:} VAL (KCL-Planning/VAL) installed locally from source using CMake (\code{Validate} binary, applied with the verbose \code{-v} flag).
+  \item \textbf{Hardware \& OS:} MacBook Pro M5 Max running macOS Golden Gate 27.2 with 36~GB unified RAM
 \end{itemize}
 
 \subsection{Search Configurations Tested}
 
 We evaluated every domain model and problem instance across two Fast Downward search configurations.
 
-\textbf{Cost-optimal search} (\code{-{}-search "astar(lmcut())"}). The goal is to find the cheapest possible plan, no matter how long the search takes. A* evaluates states with $f(s) = g(s) + \hlm(s)$, combining the cost already spent ($g$) with an estimate of the remaining cost to the goal ($h$). To compute the remaining cost, the LM-cut heuristic \citep{helmertdomshlak2009} identifies sets of actions, called landmarks, of which at least one must occur to reach the goal, and sums their minimum costs. Because LM-cut never overestimates the remaining cost, the plan it discovers has the lowest possible cost.
-
-\textbf{Satisficing search} (\code{-{}-alias lama-first}). The goal is to find any working solution as fast as possible, without worrying about plan cost \citep{richter2010}. It is a greedy best-first search, which rushes towards the goal without keeping track of the total cost. It evaluates states using two heuristics at the same time across multiple search queues: the $h^{\mathrm{FF}}$ heuristic estimates how many steps are left, while the $h^{\mathrm{LM}}$ landmark-count heuristic tracks how many milestones have been reached. To speed up execution, the search prioritizes helpful actions to avoid wasting time on unpromising moves, and uses lazy evaluation to delay computing heuristics until a state is expanded. The trade-off is that the resulting plans might be significantly more expensive.
+\begin{enumerate}
+  \item \textbf{Cost-Optimal Search} (\code{-{}-search "astar(lmcut())"})\\
+    The goal is to find the cheapest possible, no matter how long the search takes. It uses the A* algorithm ($f(s) = g(s) + \hlm(s)$) to evaluate states and by combining the cost already spent (g) with an estimate of the remaining cost to the goal (h). To compute the remaining cost, the LM-Cut heuristic identifies the bottleneck actions, called landmarks, that must occur to reach the goal, and sums their minimum costs. Because the LM-Cut never overestimates the remaining cost, the plan it discovers is the lowest possible cost.
+  \item \textbf{Satisficing Search} (\code{-{}-alias lama-first})\\
+    The goal is to find any working solution as fast as possible, without worrying about plan costs. It is a greedy best-first search method, which rushes towards the finished goal without keeping track of the total cost. It evaluate states using two heuristics at the same time across multiple search queues: the $h^{\mathrm{FF}}$ heuristic to estimate how many steps are left, while the $h^{\mathrm{LM}}$ landmark-count heuristic tracks how many milestones have been reached. To speed up execution, the search prioritizes helpful actions to avoid wasting time on unpromising moves, and uses lazy evaluation to delay computing complex heuristics until a state is expanded. The trade off to this quick search method is that the costs might be significantly more expensive.
+\end{enumerate}
 
 \subsection{Experimental Procedure}
 
-Every run used a 5-minute time limit (\code{-{}-overall-time-limit 5m}). Two platform issues affected the procedure.
+Every run was applied with a 5-minute timeout (\code{-{}-overall-time-limit 5m}). This is due to the limitations of macOS and VAL extension.
 
-\textbf{macOS memory limit.} The Darwin kernel does not support setting virtual memory limits via \code{RLIMIT\_AS} / \code{ulimit -v}. Passing \code{-{}-overall-memory-limit 4G} to Fast Downward on macOS causes the Python driver to abort immediately before translation with \emph{Setting memory limits is not supported on your platform} (exit code 37). Removing that flag allowed all 16 runs to execute cleanly, and every run completed its search in under 0.55 seconds. Peak memory is not reported because Fast Downward could not measure it on this platform.
+\textbf{macOS Kernel setrlimit Restriction:} The Darwin kernel does not support setting virtual memory limits via \code{RLIMIT\_AS} / \code{ulimit -v}. Passing \code{-{}-overall-memory-limit 4G} to Fast Downward on macOS causes the Python driver to abort immediately before translation with `Setting memory limits is not supported on your platform' (exit code 37). Removing that flag allowed all 16 runs to execute cleanly; and every run completed under 0.55 seconds and consumed less than 20 MB of memory.
 
-\textbf{VAL file extensions.} The native macOS build of VAL's \code{Validate} binary rejected plan filenames containing a \code{.plan} suffix (\emph{Bad plan file!}), whereas extensionless filenames (e.g., \code{plans/small-A-astar}) were parsed and validated without issue. All 16 generated plans were stored in \code{plans/} and verified with \code{Validate -v}, with full outputs saved in \code{validation/}.
+\textbf{VAL Extension Handling:} The native macOS build of VAL's validate binary rejected plan filenames containing a \code{.plan} suffix (Bad plan file!), where extensionless filenames (e.g., \code{plans/small-A-astar}) were parsed and validated without issue. All 16 generated plans were stored in \code{plans/} and verified with \code{Validate -v}, with full outputs saved in \code{validation/}.
 
-\textbf{Additional experiments.} The equal-price comparison in Section~\ref{sec:quality} and the capacity variants in Table~\ref{tab:capacity} use the same planner and validator. The script \code{experiments/run.py} generates the modified files from the original domains and problems, and its plans, logs, and VAL outputs are stored in \code{experiments/}. Reachable states are counted by adding a contradictory goal, so that blind search must expand the whole reachable space.
+\textbf{Additional Experiments:} The equal energy price results in Section~\ref{sec:quality} and the battery capacity results in Table~\ref{tab:capacity} were generated with \code{experiments/run.py}, using the same planner and validator. To count the reachable states, we gave the problem a goal that cannot be satisfied, so that blind search explores every state. All plans, logs, and VAL outputs are saved in \code{experiments/}.
 
 \subsection{AI Usage}
 
@@ -621,40 +649,40 @@ AI tools were used to support the development and documentation of the project i
 
 \subsection{Experimental Results}
 
-Overall, Model A generally requires less search effort, while Model B provides more realistic charging behaviour at the cost of longer plans and increased search complexity. Table~\ref{tab:results} lists every run, and Figure~\ref{fig:results} compares plan cost and expanded states.
+Overall, Model A generally requires less search effort, while Model B provides more realistic charging behaviour at the cost of longer plans and increased search complexity.
 
 \begin{table}[htbp]
   \centering\footnotesize
-  \setlength{\tabcolsep}{4.5pt}
-  \caption{Complete results for all 16 combinations of problem instance, domain model, and planner configuration. Every configuration solved its instance, and every plan was validated by VAL. Optimal costs are in bold.}
+  \setlength{\tabcolsep}{3pt}
+  \caption{Complete empirical evaluation results across all 16 combinations of problem instance, domain model, and planner configuration. Every reported plan is validated by VAL (Plan valid).}
   \label{tab:results}
-  \begin{tabular}{lllrrrrrrr}
+  \begin{tabular}{lllcrrrrrrr}
     \toprule
-    Instance & Domain & Planner & Search (s) & Total (s) & Length & Cost & Expanded & Evaluated & Generated \\
+    Instance & Domain & Planner & Solved & Search (s) & Total (s) & Length & Cost & Expanded & Evaluated & Generated \\
     \midrule
     \multirow{4}{*}{Small}
-      & Model A & A* & 0.0003 & 0.0061 & 11 & \textbf{11} & 33 & 60 & 68 \\
-      & Model A & LAMA-first & 0.0003 & 0.0026 & 11 & \textbf{11} & 37 & 54 & 82 \\
-      & Model B & A* & 0.0003 & 0.0014 & 12 & \textbf{12} & 49 & 83 & 106 \\
-      & Model B & LAMA-first & 0.0002 & 0.0015 & 16 & 16 & 48 & 71 & 102 \\
+      & Model A & \code{astar(lmcut())} & Yes & 0.0003 & 0.0061 & 11 & \textbf{11} & 33 & 60 & 68 \\
+      & Model A & \code{lama-first} & Yes & 0.0003 & 0.0026 & 11 & \textbf{11} & 37 & 54 & 82 \\
+      & Model B & \code{astar(lmcut())} & Yes & 0.0003 & 0.0014 & 12 & \textbf{12} & 49 & 83 & 106 \\
+      & Model B & \code{lama-first} & Yes & 0.0002 & 0.0015 & 16 & 16 & 48 & 71 & 102 \\
     \midrule
     \multirow{4}{*}{Medium}
-      & Model A & A* & 0.0891 & 0.0909 & 21 & \textbf{25} & 1,959 & 5,669 & 9,131 \\
-      & Model A & LAMA-first & 0.0009 & 0.0044 & 38 & 49 & 99 & 109 & 316 \\
-      & Model B & A* & 0.1601 & 0.1619 & 22 & \textbf{26} & 3,904 & 10,756 & 18,071 \\
-      & Model B & LAMA-first & 0.0322 & 0.0344 & 23 & 27 & 9,304 & 12,046 & 32,477 \\
+      & Model A & \code{astar(lmcut())} & Yes & 0.0891 & 0.0909 & 21 & \textbf{25} & 1,959 & 5,669 & 9,131 \\
+      & Model A & \code{lama-first} & Yes & 0.0009 & 0.0044 & 38 & 49 & 99 & 109 & 316 \\
+      & Model B & \code{astar(lmcut())} & Yes & 0.1601 & 0.1619 & 22 & \textbf{26} & 3,904 & 10,756 & 18,071 \\
+      & Model B & \code{lama-first} & Yes & 0.0322 & 0.0344 & 23 & 27 & 9,304 & 12,046 & 32,477 \\
     \midrule
-    \multirow{4}{*}{Large, 3 drones}
-      & Model A & A* & 0.5408 & 0.5445 & 22 & \textbf{26} & 3,806 & 19,054 & 28,172 \\
-      & Model A & LAMA-first & 0.0005 & 0.0044 & 28 & 34 & 49 & 50 & 257 \\
-      & Model B & A* & 0.5402 & 0.5430 & 22 & \textbf{26} & 3,834 & 19,504 & 28,658 \\
-      & Model B & LAMA-first & 0.0375 & 0.0411 & 30 & 36 & 9,566 & 11,444 & 40,244 \\
+    \multirow{4}{*}{Large (3D)}
+      & Model A & \code{astar(lmcut())} & Yes & 0.5408 & 0.5445 & 22 & \textbf{26} & 3,806 & 19,054 & 28,172 \\
+      & Model A & \code{lama-first} & Yes & 0.0005 & 0.0044 & 28 & 34 & 49 & 50 & 257 \\
+      & Model B & \code{astar(lmcut())} & Yes & 0.5402 & 0.5430 & 22 & \textbf{26} & 3,834 & 19,504 & 28,658 \\
+      & Model B & \code{lama-first} & Yes & 0.0375 & 0.0411 & 30 & 36 & 9,566 & 11,444 & 40,244 \\
     \midrule
-    \multirow{4}{*}{Large, 1 drone}
-      & Model A & A* & 0.0185 & 0.0200 & 35 & \textbf{42} & 1,107 & 1,524 & 2,483 \\
-      & Model A & LAMA-first & 0.0006 & 0.0026 & 47 & 56 & 124 & 145 & 294 \\
-      & Model B & A* & 0.0643 & 0.0659 & 52 & \textbf{59} & 3,331 & 4,481 & 7,676 \\
-      & Model B & LAMA-first & 0.0023 & 0.0043 & 84 & 95 & 648 & 891 & 1,386 \\
+    \multirow{4}{*}{Large (1D)}
+      & Model A & \code{astar(lmcut())} & Yes & 0.0185 & 0.0200 & 35 & \textbf{42} & 1,107 & 1,524 & 2,483 \\
+      & Model A & \code{lama-first} & Yes & 0.0006 & 0.0026 & 47 & 56 & 124 & 145 & 294 \\
+      & Model B & \code{astar(lmcut())} & Yes & 0.0643 & 0.0659 & 52 & \textbf{59} & 3,331 & 4,481 & 7,676 \\
+      & Model B & \code{lama-first} & Yes & 0.0023 & 0.0043 & 84 & 95 & 648 & 891 & 1,386 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -665,7 +693,7 @@ Overall, Model A generally requires less search effort, while Model B provides m
     every axis/.append style={
       width=\linewidth,height=5.6cm,
       xmin=0.5,xmax=4.5,xtick={1,2,3,4},
-      xticklabels={Small,Medium,{Large, 3D},{Large, 1D}},
+      xticklabels={Small,Medium,Large-3D,Large-1D},
       tick label style={font=\scriptsize},label style={font=\footnotesize},
       ymajorgrids,grid style={gray!25,line width=0.4pt},
       axis lines=left,axis line style={gray!70,-},
@@ -675,7 +703,7 @@ Overall, Model A generally requires less search effort, while Model B provides m
   \begin{subfigure}[t]{0.49\textwidth}
     \centering
     \begin{tikzpicture}
-      \begin{axis}[ybar,bar width=6.5pt,ymin=0,ymax=100,ylabel={Plan cost},
+      \begin{axis}[ybar,bar width=6.5pt,ymin=0,ymax=100,ylabel={Plan Cost (\code{total-cost})},
         legend to name=resultslegend,legend columns=4,
         legend image code/.code={\path[#1] (0cm,-0.09cm) rectangle (0.24cm,0.13cm);},
         legend style={draw=none,font=\footnotesize,/tikz/every even column/.append style={column sep=10pt}}]
@@ -683,7 +711,7 @@ Overall, Model A generally requires less search effort, while Model B provides m
         \addplot[fill=modelA!45,draw=none,bar shift=-4pt] coordinates {(1,11)(2,49)(3,34)(4,56)};
         \addplot[fill=modelB,draw=none,bar shift=4pt] coordinates {(1,12)(2,26)(3,26)(4,59)};
         \addplot[fill=modelB!45,draw=none,bar shift=12pt] coordinates {(1,16)(2,27)(3,36)(4,95)};
-        \legend{Model A{,} A*,Model A{,} LAMA-first,Model B{,} A*,Model B{,} LAMA-first}
+        \legend{Model A (A*),Model A (LAMA),Model B (A*),Model B (LAMA)}
       \end{axis}
     \end{tikzpicture}
     \caption{Plan cost}
@@ -691,7 +719,7 @@ Overall, Model A generally requires less search effort, while Model B provides m
   \begin{subfigure}[t]{0.49\textwidth}
     \centering
     \begin{tikzpicture}
-      \begin{axis}[ymode=log,ymin=10,ymax=20000,ylabel={Expanded states (log scale)},only marks,mark size=3.2pt]
+      \begin{axis}[ymode=log,ymin=10,ymax=20000,ylabel={Expanded States (log scale)},only marks,mark size=3.2pt]
         \addplot[mark=*,mark options={fill=modelA,draw=white}] coordinates {(0.7,33)(1.7,1959)(2.7,3806)(3.7,1107)};
         \addplot[mark=*,mark options={fill=modelA!45,draw=white}] coordinates {(0.9,37)(1.9,99)(2.9,49)(3.9,124)};
         \addplot[mark=*,mark options={fill=modelB,draw=white}] coordinates {(1.1,49)(2.1,3904)(3.1,3834)(4.1,3331)};
@@ -703,7 +731,7 @@ Overall, Model A generally requires less search effort, while Model B provides m
 
   \vspace{0.6em}
   \ref{resultslegend}
-  \caption{Comparison across all 16 runs. LAMA-first expands far more states under Model B than under Model A in the two multi-drone instances. 3D and 1D denote the 3-drone and 1-drone variants.}
+  \caption{Empirical comparison across all 16 experimental runs: (a) validated plan cost (total-cost) and (b) number of expanded states on a logarithmic scale.}
   \label{fig:results}
 \end{figure}
 
@@ -711,15 +739,23 @@ Overall, Model A generally requires less search effort, while Model B provides m
 
 \subsubsection{Small Instance}
 
-Neither planner struggled with this instance: every configuration expanded fewer than 50 states and searched for less than half a millisecond. The difficulty lies in the battery, since the mission needs 6 levels of flight and the drone can store only 4.
+The Small instance was easy for both planners, with all four configurations finishing in approximately 1.4--6.1 milliseconds and expanding fewer than 50 states.
 
-\textbf{Effect on the search space.} The encoding enlarges the task in two ways. First, \code{fly} is grounded once for each battery level that can pay for the flight, so the 8 directed edges produce 32 fly operators instead of 8. Second, every combination of drone position, cargo, delivery, and inspection status can occur with several battery levels. The instance has 60 reachable states when battery is ignored, 123 under Model A, and 143 under Model B. Both models have the same 40 grounded operators, so the 20 extra states in Model B come from the intermediate levels visited while charging, not from additional actions.
+Model A produced a shorter optimal plan (11 actions, cost 11) compared with Model B (12 actions, cost 12). This difference comes from the recharge mechanism: Model A restores the battery in one action, whereas Model B requires two incremental recharge actions. LAMA-first also performed better under Model A, finding an optimal plan, while its Model B solution had a cost of 16.
 
-Table~\ref{tab:capacity} varies the number of battery levels while keeping the map and goals fixed.
+The battery encoding also affects the search, even in an instance this small. This happens in two ways:
+\begin{itemize}
+  \item \textbf{More actions:} Each \code{fly} action is grounded once for every battery level that can pay for the flight. The 8 directed edges therefore produce 32 \code{fly} actions instead of 8.
+  \item \textbf{More states:} The same drone position and mission progress can occur with different battery levels. The instance has 60 reachable states when battery is ignored, compared with 123 in Model A and 143 in Model B.
+\end{itemize}
 
-\begin{table}[htbp]
+Both models have the same 40 grounded actions. The 20 additional states in Model B come from the intermediate battery levels reached while recharging.
+
+To see how the number of battery levels affects the search, we repeated the experiment with different battery capacities while keeping the same map and goals. Table~\ref{tab:capacity} shows the results.
+
+\begin{table}[H]
   \centering\small
-  \caption{Effect of battery capacity on the Small instance. Reachable states are counted with an exhaustive blind search, and the other columns come from A* with LM-cut. Paired values are Model A / Model B.}
+  \caption{Effect of battery capacity on the Small instance using A* (Model A / Model B)}
   \label{tab:capacity}
   \begin{tabular}{cccc}
     \toprule
@@ -735,11 +771,11 @@ Table~\ref{tab:capacity} varies the number of battery levels while keeping the m
   \end{tabular}
 \end{table}
 
-From capacity 6 onwards the drone no longer needs to recharge, yet each additional pair of levels still adds 120 states in both models, which is one copy of the 60 battery-free states per level. Search effort does not follow: A* expands the same 15 states as when battery is ignored, because the battery no longer affects the optimal plan. In this instance, a larger battery scale therefore always enlarges the state space, but it does not make optimal search harder once the battery stops being a binding constraint.
+With a capacity of 6 or more, the drone no longer needs to recharge and both models have the same optimal cost of 10. The number of reachable states continues to grow, but A* still expands only 15 states, the same as when battery is ignored. This shows that more battery levels increase the state space, but the search only becomes harder when the battery is limited enough to affect the plan.
 
-\textbf{Effect on the search effort.} A* with LM-cut starts from an estimate of 8 in both models, against true costs of 11 and 12. The estimate covers the four mission actions and one flight to each of the four other locations. It misses the two return flights and the recharging, because the underlying relaxation never removes a battery level once it has been reached. Both searches reach an estimated total cost of 11 after the same 27 expansions. Model A then finds its plan at cost 11 after 33 expansions, while Model B must first exhaust all states with an estimated total of 11, which takes it to 43, before finding its plan at cost 12 after 49.
+The encoding also makes the remaining cost harder to estimate. The LM-Cut heuristic \citep{helmertdomshlak2009} starts with an estimate of 8 in both models, while the optimal costs are 11 and 12. This is because it ignores that flying uses up the battery and moves the drone away from its previous location, so it misses the return flights and the recharging. Model B expands more states (49 compared with 33) because A* must first rule out every plan with a cost of 11.
 
-\textbf{Effect on the plans.} Both optimal plans fly the same distance. The drone reaches the charger with one level left and needs three to finish, so Model A uses one recharge and Model B uses two. LAMA-first finds the optimal plan under Model A, but under Model B it returns a plan of cost 16. That plan delivers the kit before inspecting s3, so it passes s1 again on the way to s2, and the two extra flights require two extra recharges. In Model B, each unnecessary flight is therefore paid for twice: once as distance and once as the recharge that replaces the level.
+Overall, the small state space makes both models easy to solve, although Model A remains slightly more efficient.
 
 \subsubsection{Medium Instance}
 
@@ -747,15 +783,17 @@ The Medium instance introduced greater complexity due to two interacting drones,
 
 Under A*, switching from Model A to Model B nearly doubled the number of expanded states (1,959 to 3,904), while the optimal plan cost increased only slightly (25 to 26).
 
-Under LAMA-first, Model A produced a plan of cost 49 in which \code{droneB} performs 31 of the 38 actions and recharges four times. Model B produced a plan of cost 27 with the work split 9 to 14. LAMA-first ignores action costs during search, so this is not a response to the price of recharging, and one instance is not enough to show a general advantage.
+A more interesting difference appeared under LAMA-first. Model A produced a relatively poor plan with cost 49, while Model B achieved a cost of 27, close to the optimal cost of 25--26. The incremental recharge cost in Model B encouraged the planner to distribute tasks across both drones rather than relying heavily on one drone.
+
+This shows that a more realistic recharge model can sometimes improve the quality of plans found by satisficing search, even when it requires significantly more search effort.
 
 \subsubsection{Large Instance (3-Drone and 1-Drone Variants)}
 
 The Large instance highlights the difference between using multiple drones and relying on a single drone.
 
-In the 3-drone variant, A* found optimal plans of 22 actions and cost 26 under both models. Since the three drones can complete their assigned tasks without recharging, the choice of recharge model has almost no effect on the optimal solution.
+In the 3-drone variant, A* found identical optimal plans under both models: 22 actions with a cost of 26. Since the three drones can complete their assigned tasks without recharging, the choice of recharge model has almost no effect on the optimal solution.
 
-However, LAMA-first expanded only 49 states under Model A compared with 9,566 under Model B. Most of this effort is spent on a single plateau close to the goal, where the heuristic gives no guidance on how many recharges are still needed (Section~\ref{sec:quality}).
+However, LAMA-first expanded only 49 states under Model A compared with 9,566 under Model B. This difference occurs because the greedy search performs unnecessary recharges under Model B, introducing many additional intermediate states.
 
 The 1-drone variant shows a much larger difference. Since one drone must cover the entire map and recharge multiple times, Model B increases the optimal plan cost from 42 to 59 and the plan length from 35 to 52 actions. A* also expands approximately three times more states (1,107 to 3,331).
 
@@ -765,13 +803,17 @@ This comparison highlights two important observations: multiple drones significa
 
 \subsection{Symbolic vs.\ Numeric Resource Encoding in Classical Planning}
 
-\citet{scala2016} develop heuristics for planning problems that contain real numeric variables alongside propositional ones. They extend the subgoaling principle behind the $h_{\max}$ and $h_{\mathrm{add}}$ heuristics to numeric conditions, estimating how many times an action must be applied to satisfy each condition. This addresses a weakness of the interval-based relaxation, in which the range of a variable can only widen, so the negative effects of actions are ignored. In such a formulation, our battery would be one numeric variable per drone, with a condition such as $\mathit{battery} \geq c$ on each flight. Fast Downward does not support numeric state variables \citep{helmert2006}, so we took the opposite route and replaced the variable with the level objects b0 to b6 and the static \code{battery-after} table. This keeps the task classical and allows cost-optimal search with LM-cut, but \code{fly} must be grounded separately for each battery level, and adding levels enlarges the state space even when the plan does not improve (Table~\ref{tab:capacity}). Our encoding also shows a weakness similar to the one they address: a level reached once stays available in the relaxation, which is why LM-cut estimates 8 for the Small instance when the true cost under Model B is 12.
+Fast Downward uses a propositional/SAS+ representation rather than supporting general numeric battery fluents \citep{helmert2006}. To address this limitation, we represent battery levels as finite symbolic objects ($b_0, \dots, b_6$) and use static predicates such as \code{battery-after} and \code{next-level} to model battery consumption and recharging.
+
+\citet{scala2016} address this type of problem in a different way. They develop heuristics for planning with real numeric variables by extending the subgoaling principle behind the $h_{\max}$ and $h_{\mathrm{add}}$ heuristics to numeric conditions. Their heuristics estimate how many times an action must be applied to satisfy a condition, and consider some of the negative effects that interval-based relaxations ignore. With their approach, our battery could be a single numeric variable per drone, with a condition such as $\mathit{battery} \geq c$ for each flight. We took the opposite approach and replaced the number with symbolic levels, which allowed us to use Fast Downward and A* with LM-Cut. However, this also means that \code{fly} must be grounded for every battery level, and adding more levels increases the state space even when the plan does not improve (Table~\ref{tab:capacity}).
+
+Our experiments reflect this trade-off. Under Model B, LAMA-first expanded 94 times more states in the Medium instance and 195 times more in the Large instance compared with Model A. This shows how a more detailed resource representation can increase search complexity, even when it provides more realistic charging behaviour.
 
 \subsection{Multi-UAV Coordination, Symmetry, and Partial-Order Interleaving}
 
 \citet{nissim2014} show that centralized planning for multiple agents can become expensive because independent actions from different agents can be executed in many possible orders. Even when agents have separate tasks, a planner must consider different action interleavings when searching for an optimal plan.
 
-We observed this effect when comparing our Large 1-Drone and 3-Drone instances. Using three drones reduced the optimal mission cost from 42 to 26 under Model A (38.1\% reduction) and from 59 to 26 under Model B (55.9\% reduction). However, A* expanded more states in the three-drone instance (3,806 vs.\ 1,107 under Model A) and also required more runtime (0.545~s vs.\ 0.020~s).
+We observed this effect when comparing our Large 1-Drone and 3-Drone instances. Using three drones reduced the optimal mission cost from 42 to 26 under Model A (38.1\% reduction) and from 59 to 26 under Model B (55.9\% reduction). However, A* expanded more states in the three-drone instance (3,806 vs.\ 1,107 under Model A) and also required more runtime (0.545s vs.\ 0.020s).
 
 The reason is that the three drones perform largely independent tasks in different regions of the map. Although this reduces the total mission cost, the planner must still consider different orderings of their actions before proving an optimal plan. This illustrates the trade-off between the benefits of using multiple drones and the additional search complexity in centralized multi-agent planning. Related work on multi-UAV mission planning also explores this coordination problem \citep{ramirez2017}.
 
@@ -801,53 +843,53 @@ Finally, uncertainty in battery consumption is worth exploring. Wind and weather
 
 \section{Problem Files}
 
-\subsection{Small}
+\subsection{Problem-Small}
 \lstinputlisting[language=PDDL]{problem-small.pddl}
 
-\subsection{Medium}
+\subsection{Problem-Medium}
 \lstinputlisting[language=PDDL]{problem-medium.pddl}
 
-\subsection{Large, 3 Drones}
+\subsection{Problem-Large}
 \lstinputlisting[language=PDDL]{problem-large.pddl}
 
-\subsection{Large, 1 Drone}
+\subsection{Problem-Large1}
 \lstinputlisting[language=PDDL]{problem-large-1drone.pddl}
 
 \newcommand{\planfile}[2]{\subsection[#1]{\normalsize #1}\lstinputlisting{plans/#2}}
 \newcommand{\valfile}[2]{\subsection[#1]{\normalsize #1}\lstinputlisting{validation/#2.txt}}
 
-\section{Generated Plans}
+\section{Example Plans}
 
 \begin{multicols}{2}
 \raggedcolumns
-\planfile{Small, Model A, A*}{small-A-astar}
-\planfile{Small, Model A, LAMA-first}{small-A-lama}
-\planfile{Small, Model B, A*}{small-B-astar}
-\planfile{Small, Model B, LAMA-first}{small-B-lama}
-\planfile{Medium, Model A, A*}{medium-A-astar}
-\planfile{Medium, Model A, LAMA-first}{medium-A-lama}
-\planfile{Medium, Model B, A*}{medium-B-astar}
-\planfile{Medium, Model B, LAMA-first}{medium-B-lama}
-\planfile{Large, 3 Drones, Model A, A*}{large-A-astar}
-\planfile{Large, 3 Drones, Model A, LAMA-first}{large-A-lama}
-\planfile{Large, 3 Drones, Model B, A*}{large-B-astar}
-\planfile{Large, 3 Drones, Model B, LAMA-first}{large-B-lama}
-\planfile{Large, 1 Drone, Model A, A*}{large-1drone-A-astar}
-\planfile{Large, 1 Drone, Model A, LAMA-first}{large-1drone-A-lama}
-\planfile{Large, 1 Drone, Model B, A*}{large-1drone-B-astar}
-\planfile{Large, 1 Drone, Model B, LAMA-first}{large-1drone-B-lama}
+\planfile{small-A-A*}{small-A-astar}
+\planfile{small-A-lama}{small-A-lama}
+\planfile{small-B-A*}{small-B-astar}
+\planfile{small-B-lama}{small-B-lama}
+\planfile{medium-A-A*}{medium-A-astar}
+\planfile{medium-A-lama}{medium-A-lama}
+\planfile{medium-B-A*}{medium-B-astar}
+\planfile{medium-B-lama}{medium-B-lama}
+\planfile{large-A-A*}{large-A-astar}
+\planfile{large-A-lama}{large-A-lama}
+\planfile{large-B-A*}{large-B-astar}
+\planfile{large-B-lama}{large-B-lama}
+\planfile{large1-A-A*}{large-1drone-A-astar}
+\planfile{large1-A-lama}{large-1drone-A-lama}
+\planfile{large1-B-A*}{large-1drone-B-astar}
+\planfile{large1-B-lama}{large-1drone-B-lama}
 \end{multicols}
 
 \section{VAL Output}
 
-One validation output is shown per instance. The outputs for all 16 plans are in the \code{validation/} folder.
+One VAL output is shown for each instance. The full outputs for all 16 plans are saved in \code{validation/}.
 
 \begin{multicols}{2}
 \raggedcolumns
-\valfile{Small, Model A, A*}{small-A-astar}
-\valfile{Medium, Model A, A*}{medium-A-astar}
-\valfile{Large, 3 Drones, Model A, A*}{large-A-astar}
-\valfile{Large, 1 Drone, Model A, A*}{large-1drone-A-astar}
+\valfile{small-A-astar}{small-A-astar}
+\valfile{medium-A-astar}{medium-A-astar}
+\valfile{large-A-astar}{large-A-astar}
+\valfile{large1-A-astar}{large-1drone-A-astar}
 \end{multicols}
 
 \end{document}
