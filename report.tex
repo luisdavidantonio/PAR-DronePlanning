@@ -783,7 +783,7 @@ The Medium instance introduced greater complexity due to two interacting drones,
 
 Under A*, switching from Model A to Model B nearly doubled the number of expanded states (1,959 to 3,904), while the optimal plan cost increased only slightly (25 to 26).
 
-A more interesting difference appeared under LAMA-first. Model A produced a relatively poor plan with cost 49, while Model B achieved a cost of 27, close to the optimal cost of 25--26. The incremental recharge cost in Model B encouraged the planner to distribute tasks across both drones rather than relying heavily on one drone.
+A more interesting difference appeared under LAMA-first. Model A produced a relatively poor plan with cost 49, while Model B achieved a cost of 27, close to the optimal cost of 25--26. The incremental recharge steps in Model B may have led the planner to distribute tasks across both drones rather than relying heavily on one drone.
 
 This shows that a more realistic recharge model can sometimes improve the quality of plans found by satisficing search, even when it requires significantly more search effort.
 
