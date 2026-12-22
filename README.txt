@@ -54,7 +54,7 @@ Create the output folders before running anything (redirects fail if they do not
 
 3. Exact Commands to Run Fast Downward (All 16 Experimental Configurations)
 ---------------------------------------------------------------------------
-Note on macOS memory limit: On macOS, `ulimit` virtual memory restrictions are unsupported by the kernel, causing Fast Downward's `--overall-memory-limit 4G` flag to abort immediately with `Setting memory limits is not supported on your platform` (translate exit code 37). Therefore, runs on macOS use `--overall-time-limit 5m` (all runs finish in < 0.6s and use < 20 MB of RAM). On Linux, `--overall-memory-limit 4G` can be appended directly.
+Note on macOS memory limit: On macOS, `ulimit` virtual memory restrictions are unsupported by the kernel, causing Fast Downward's `--overall-memory-limit 4G` flag to abort immediately with `Setting memory limits is not supported on your platform` (translate exit code 37). Therefore, runs on macOS use `--overall-time-limit 5m` (all runs finish in < 0.6s and use < 40 MB of RAM per process). On Linux, `--overall-memory-limit 4G` can be appended directly.
 
 Each command saves its plan to plans/<name> and its full console output to logs/<name>.log.
 

@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = Path("experiments")
 FD = os.environ.get("FD", str(Path.home() / "downward/fast-downward.py"))
 VAL = os.environ.get("VAL", str(Path.home() / "VAL/build/bin/Validate"))
-LMCUT, BLIND = "astar(lmcut())", "astar(blind())"
+LMCUT, BLIND = ["--search", "astar(lmcut())"], ["--search", "astar(blind())"]
+LAMA = ["--alias", "lama-first"]
 
 
 def replace_once(text, pattern, new):
@@ -18,18 +19,18 @@ def replace_once(text, pattern, new):
     return text
 
 
-def small_with_capacity(capacity):
-    text = Path("problem-small.pddl").read_text()
+def with_capacity(instance, capacity, flight_costs):
+    text = Path(f"problem-{instance}.pddl").read_text()
     tables = [f"(max-level b{capacity})"]
     tables += [f"(next-level b{i} b{i + 1})" for i in range(capacity)]
-    tables += [f"(battery-after b{i} b1 b{i - 1})" for i in range(1, capacity + 1)]
-    text = replace_once(text, r"b0 b1 b2 b3 b4 - level", " ".join(f"b{i}" for i in range(capacity + 1)) + " - level")
-    text = replace_once(text, r"\(max-level b4\).*\(battery-after b4 b1 b3\)", "\n    ".join(tables))
-    return replace_once(text, r"\(battery droneA b4\)", f"(battery droneA b{capacity})")
+    tables += [f"(battery-after b{i} b{c} b{i - c})" for c in flight_costs for i in range(c, capacity + 1)]
+    text = replace_once(text, r"b0 b1[ b\d]* - level", " ".join(f"b{i}" for i in range(capacity + 1)) + " - level")
+    text = replace_once(text, r"\(max-level b\d+\).*\(battery-after b\d+ b\d+ b\d+\)", "\n    ".join(tables))
+    return re.sub(r"\(battery (drone\w) b\d+\)", rf"(battery \1 b{capacity})", text)
 
 
 def small_without_battery():
-    text = small_with_capacity(1)
+    text = with_capacity("small", 1, [1])
     text = replace_once(text, r"b0 b1 - level", "b0 - level")
     text = replace_once(text, r"\(max-level b1\).*\(battery-after b1 b1 b0\)", "(max-level b0)\n    (battery-after b0 b0 b0)")
     text = replace_once(text, r"\(battery droneA b1\)", "(battery droneA b0)")
@@ -58,11 +59,12 @@ def energy_priced_problem(instance):
     return replace_once(text, r"\(= \(total-cost\) 0\)", "(= (total-cost) 0)\n    " + costs)
 
 
-def solve(name, domain, problem, search, solvable=True):
+def solve(name, domain, problem, config, solvable=True):
     plan, log = OUT / "plans" / name, OUT / "logs" / f"{name}.log"
+    alias, search = (config, []) if config is LAMA else ([], config)
     with tempfile.TemporaryDirectory() as tmp:
         command = [FD, "--overall-time-limit", "5m", "--sas-file", f"{tmp}/output.sas",
-                   "--plan-file", str(plan if solvable else f"{tmp}/plan"), str(domain), str(problem), "--search", search]
+                   "--plan-file", str(plan if solvable else f"{tmp}/plan"), *alias, str(domain), str(problem), *search]
         output = subprocess.run(command, capture_output=True, text=True).stdout
     log.write_text(output)
     expanded = int(re.search(r"Expanded (\d+) state", output)[1])
@@ -87,7 +89,7 @@ def main():
         return path
 
     print("Small instance by battery capacity: reachable states, A* expansions, optimal cost")
-    for label, text in [("nobattery", small_without_battery())] + [(f"b{c}", small_with_capacity(c)) for c in (4, 5, 6, 8, 10)]:
+    for label, text in [("nobattery", small_without_battery())] + [(f"b{c}", with_capacity("small", c, [1])) for c in (4, 5, 6, 8, 10)]:
         problem = write(f"problem-small-{label}.pddl", text)
         everything = write(f"problem-small-{label}-exhaustive.pddl", exhaustive(text))
         for model in "AB":
@@ -95,6 +97,13 @@ def main():
             states, _ = solve(f"small-{label}-{model}-exhaustive", domain, everything, BLIND, solvable=False)
             expanded, cost = solve(f"small-{label}-{model}-astar", domain, problem, LMCUT)
             print(f"  {label:9} {model}  {states:4} {expanded:4} {cost:3}")
+
+    print("Large instance with battery capacity 12: expansions and cost")
+    problem = write("problem-large-b12.pddl", with_capacity("large", 12, [1, 2]))
+    for config, label in ((LMCUT, "astar"), (LAMA, "lama")):
+        for model in "AB":
+            expanded, cost = solve(f"large-b12-{model}-{label}", f"domain-{model}.pddl", problem, config)
+            print(f"  {label:9} {model}  {expanded:5} {cost:3}")
 
     print("Model A with recharge priced per level restored: optimal cost")
     domain = write("domain-A-energy.pddl", energy_priced_domain())

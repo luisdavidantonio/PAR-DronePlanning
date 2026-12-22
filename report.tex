@@ -352,7 +352,7 @@ Table~\ref{tab:quality} compares the plans and search effort of both models for 
 \begin{table}[htbp]
   \centering\footnotesize
   \setlength{\tabcolsep}{4.5pt}
-  \caption{Plan quality and runtime of Model A $\rightarrow$ Model B. The increase from A to B is in parentheses. Each time comes from a single run.}
+  \caption{Plan quality and runtime of Model A $\rightarrow$ Model B. The increase in expanded states is in parentheses. Each time comes from a single run.}
   \label{tab:quality}
   \begin{tabular}{llcccc}
     \toprule
@@ -361,14 +361,14 @@ Table~\ref{tab:quality} compares the plans and search effort of both models for 
     \multirow{2}{*}{Small} & A* & $11 \rightarrow 12$ & $11 \rightarrow 12$ & $33 \rightarrow 49$ (1.5$\times$) & $0.27 \rightarrow 0.34$ \\
      & LAMA-first & $11 \rightarrow 16$ & $11 \rightarrow 16$ & $37 \rightarrow 48$ (1.3$\times$) & $0.32 \rightarrow 0.21$ \\
     \midrule
-    \multirow{2}{*}{Medium} & A* & $21 \rightarrow 22$ & $25 \rightarrow 26$ & $1{,}959 \rightarrow 3{,}904$ (2.0$\times$) & $89.1 \rightarrow 160.1$ (1.8$\times$) \\
-     & LAMA-first & $38 \rightarrow 23$ & $49 \rightarrow 27$ & $99 \rightarrow 9{,}304$ (94$\times$) & $0.91 \rightarrow 32.2$ (35$\times$) \\
+    \multirow{2}{*}{Medium} & A* & $21 \rightarrow 22$ & $25 \rightarrow 26$ & $1{,}959 \rightarrow 3{,}904$ (2.0$\times$) & $89.1 \rightarrow 160.1$ \\
+     & LAMA-first & $38 \rightarrow 23$ & $49 \rightarrow 27$ & $99 \rightarrow 9{,}304$ (94$\times$) & $0.91 \rightarrow 32.2$ \\
     \midrule
-    \multirow{2}{*}{Large, 3 drones} & A* & $22 \rightarrow 22$ & $26 \rightarrow 26$ & $3{,}806 \rightarrow 3{,}834$ (1.0$\times$) & $540.8 \rightarrow 540.2$ (1.0$\times$) \\
-     & LAMA-first & $28 \rightarrow 30$ & $34 \rightarrow 36$ & $49 \rightarrow 9{,}566$ (195$\times$) & $0.46 \rightarrow 37.5$ (82$\times$) \\
+    \multirow{2}{*}{Large, 3 drones} & A* & $22 \rightarrow 22$ & $26 \rightarrow 26$ & $3{,}806 \rightarrow 3{,}834$ (1.0$\times$) & $540.8 \rightarrow 540.2$ \\
+     & LAMA-first & $28 \rightarrow 30$ & $34 \rightarrow 36$ & $49 \rightarrow 9{,}566$ (195$\times$) & $0.46 \rightarrow 37.5$ \\
     \midrule
-    \multirow{2}{*}{Large, 1 drone} & A* & $35 \rightarrow 52$ & $42 \rightarrow 59$ & $1{,}107 \rightarrow 3{,}331$ (3.0$\times$) & $18.5 \rightarrow 64.3$ (3.5$\times$) \\
-     & LAMA-first & $47 \rightarrow 84$ & $56 \rightarrow 95$ & $124 \rightarrow 648$ (5.2$\times$) & $0.58 \rightarrow 2.25$ (3.9$\times$) \\
+    \multirow{2}{*}{Large, 1 drone} & A* & $35 \rightarrow 52$ & $42 \rightarrow 59$ & $1{,}107 \rightarrow 3{,}331$ (3.0$\times$) & $18.5 \rightarrow 64.3$ \\
+     & LAMA-first & $47 \rightarrow 84$ & $56 \rightarrow 95$ & $124 \rightarrow 648$ (5.2$\times$) & $0.58 \rightarrow 2.25$ \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -397,11 +397,13 @@ To check how much this affects the results, we solved Model A again with each re
 
 The runtime generally follows the number of expanded states:
 \begin{itemize}
-  \item Under A*, the search time in the Large 1-Drone instance increased from 18.5 to 64.3 milliseconds (3.5 times more). In the Large 3-Drone instance, it stayed at around 540 milliseconds in both models since no recharging is needed.
-  \item Under LAMA-first, the search time increased from 0.9 to 32.2 milliseconds in the Medium instance (35 times more), and from 0.5 to 37.5 milliseconds in the Large 3-Drone instance (82 times more).
+  \item Under A*, the search time in the Large 1-Drone instance increased from 18.5 to 64.3 milliseconds. In the Large 3-Drone instance, it stayed at around 540 milliseconds in both models since no recharging is needed.
+  \item Under LAMA-first, the search time increased from 0.9 to 32.2 milliseconds in the Medium instance, and from 0.5 to 37.5 milliseconds in the Large 3-Drone instance.
 \end{itemize}
 
-LAMA-first \citep{richter2010} spends most of this additional time close to the goal. In the Large 3-Drone instance under Model B, the search quickly reaches an estimate of 4 remaining steps, but makes no further progress for around 90\% of the total time. A possible reason is that its heuristic ignores that flying uses up the battery, so it gives little guidance on when and how much to recharge.
+These times change slightly every time the experiment is repeated, while the number of expanded states stays the same. We therefore use the expanded states as the main measure of search effort.
+
+LAMA-first \citep{richter2010} spends most of this additional time close to the goal. In the Large 3-Drone instance under Model B, the search quickly reaches an estimate of 4 remaining steps, but makes no further progress for around 90\% of the total time. This happens because its heuristic ignores that flying uses up the battery, so it gives little guidance on when and how much to recharge. To check this, we increased the battery capacity from 6 to 12 so that the drones no longer need to recharge. LAMA-first then expanded only 39 states in both models, compared with 49 in Model A and 9,566 in Model B.
 
 LAMA-first also does not consistently favour one model in terms of plan cost. Model A gives the cheaper plan in three of the four instances, while Model B gives the cheaper plan in the Medium instance (27 compared with 49).
 
@@ -425,7 +427,7 @@ Table~\ref{tab:tradeoffs} summarizes the main differences between the two models
     \addlinespace
     Planning complexity & Shorter plans and generally fewer expanded states. & Longer plans and potentially much larger search spaces. & Expanded states in Large 1-Drone (A*): 1,107 / 3,331; in Large 3-Drone (LAMA-first): 49 / 9,566 \\
     \addlinespace
-    Plan quality & Cheap full recharging can encourage unnecessary battery use and poor task allocation. & Recharge costs better reflect energy replenishment and can encourage task sharing. & Optimal cost in Medium: 25 / 26; with equal energy price: 29 / 26; LAMA-first cost: 49 / 27 \\
+    Plan quality & Cheap full recharging can encourage unnecessary battery use. & Recharge costs better reflect energy replenishment. & Optimal cost in Medium: 25 / 26; with equal energy price: 29 / 26; LAMA-first cost: 49 / 27 \\
     \addlinespace
     Main advantage & Faster and simpler planning. & More realistic charging and greater flexibility. & Search time in Medium (A*): 89.1 / 160.1 ms \\
     \addlinespace
@@ -628,11 +630,11 @@ We evaluated every domain model and problem instance across two Fast Downward se
 
 Every run was applied with a 5-minute timeout (\code{-{}-overall-time-limit 5m}). This is due to the limitations of macOS and VAL extension.
 
-\textbf{macOS Kernel setrlimit Restriction:} The Darwin kernel does not support setting virtual memory limits via \code{RLIMIT\_AS} / \code{ulimit -v}. Passing \code{-{}-overall-memory-limit 4G} to Fast Downward on macOS causes the Python driver to abort immediately before translation with `Setting memory limits is not supported on your platform' (exit code 37). Removing that flag allowed all 16 runs to execute cleanly; and every run completed under 0.55 seconds and consumed less than 20 MB of memory.
+\textbf{macOS Kernel setrlimit Restriction:} The Darwin kernel does not support setting virtual memory limits via \code{RLIMIT\_AS} / \code{ulimit -v}. Passing \code{-{}-overall-memory-limit 4G} to Fast Downward on macOS causes the Python driver to abort immediately before translation with `Setting memory limits is not supported on your platform' (exit code 37). Removing that flag allowed all 16 runs to execute cleanly; and every run completed under 0.55 seconds and consumed less than 40 MB of memory per process.
 
 \textbf{VAL Extension Handling:} The native macOS build of VAL's validate binary rejected plan filenames containing a \code{.plan} suffix (Bad plan file!), where extensionless filenames (e.g., \code{plans/small-A-astar}) were parsed and validated without issue. All 16 generated plans were stored in \code{plans/} and verified with \code{Validate -v}, with full outputs saved in \code{validation/}.
 
-\textbf{Additional Experiments:} The equal energy price results in Section~\ref{sec:quality} and the battery capacity results in Table~\ref{tab:capacity} were generated with \code{experiments/run.py}, using the same planner and validator. To count the reachable states, we gave the problem a goal that cannot be satisfied, so that blind search explores every state. All plans, logs, and VAL outputs are saved in \code{experiments/}.
+\textbf{Additional Experiments:} The equal energy price and battery capacity results in Sections~\ref{sec:quality} and~\ref{sec:small} were generated with \code{experiments/run.py}, using the same planner and validator. To count the reachable states, we gave the problem a goal that cannot be satisfied, so that blind search explores every state. All plans, logs, and VAL outputs are saved in \code{experiments/}.
 
 \subsection{AI Usage}
 
@@ -738,6 +740,7 @@ Overall, Model A generally requires less search effort, while Model B provides m
 \subsection{Analysis of Results}
 
 \subsubsection{Small Instance}
+\label{sec:small}
 
 The Small instance was easy for both planners, with all four configurations finishing in approximately 1.4--6.1 milliseconds and expanding fewer than 50 states.
 
@@ -771,7 +774,7 @@ To see how the number of battery levels affects the search, we repeated the expe
   \end{tabular}
 \end{table}
 
-With a capacity of 6 or more, the drone no longer needs to recharge and both models have the same optimal cost of 10. The number of reachable states continues to grow, but A* still expands only 15 states, the same as when battery is ignored. This shows that more battery levels increase the state space, but the search only becomes harder when the battery is limited enough to affect the plan.
+With a capacity of 6 or more, the drone no longer needs to recharge and both models have the same optimal cost of 10. The number of reachable states continues to grow, but A* still expands only 15 states, the same as when battery is ignored. This shows that in this instance, more battery levels increase the state space, but the search only becomes harder when the battery is limited enough to affect the plan. This is not the case for larger instances. In the Large 3-Drone instance, increasing the capacity from 6 to 12 raised the A* expansions from 3,806 to 9,628 in Model A and from 3,834 to 10,058 in Model B, even though the optimal cost stayed at 26.
 
 The encoding also makes the remaining cost harder to estimate. The LM-Cut heuristic \citep{helmertdomshlak2009} starts with an estimate of 8 in both models, while the optimal costs are 11 and 12. This is because it ignores that flying uses up the battery and moves the drone away from its previous location, so it misses the return flights and the recharging. Model B expands more states (49 compared with 33) because A* must first rule out every plan with a cost of 11.
 
@@ -783,7 +786,7 @@ The Medium instance introduced greater complexity due to two interacting drones,
 
 Under A*, switching from Model A to Model B nearly doubled the number of expanded states (1,959 to 3,904), while the optimal plan cost increased only slightly (25 to 26).
 
-A more interesting difference appeared under LAMA-first. Model A produced a relatively poor plan with cost 49, while Model B achieved a cost of 27, close to the optimal cost of 25--26. The incremental recharge steps in Model B may have led the planner to distribute tasks across both drones rather than relying heavily on one drone.
+A more interesting difference appeared under LAMA-first. Model A produced a relatively poor plan with cost 49, while Model B achieved a cost of 27, close to the optimal cost of 25--26. In Model A, the planner relied heavily on one drone (31 of 38 actions), while in Model B it distributed tasks more evenly across both drones (9 and 14 actions). However, LAMA-first does not consider action costs during the search, so the recharge cost does not explain this difference.
 
 This shows that a more realistic recharge model can sometimes improve the quality of plans found by satisficing search, even when it requires significantly more search effort.
 
@@ -793,7 +796,7 @@ The Large instance highlights the difference between using multiple drones and r
 
 In the 3-drone variant, A* found identical optimal plans under both models: 22 actions with a cost of 26. Since the three drones can complete their assigned tasks without recharging, the choice of recharge model has almost no effect on the optimal solution.
 
-However, LAMA-first expanded only 49 states under Model A compared with 9,566 under Model B. This difference occurs because the greedy search performs unnecessary recharges under Model B, introducing many additional intermediate states.
+However, LAMA-first expanded only 49 states under Model A compared with 9,566 under Model B. This difference occurs because the greedy search has little guidance on when to recharge under Model B, introducing many additional intermediate states (Section~\ref{sec:quality}).
 
 The 1-drone variant shows a much larger difference. Since one drone must cover the entire map and recharge multiple times, Model B increases the optimal plan cost from 42 to 59 and the plan length from 35 to 52 actions. A* also expands approximately three times more states (1,107 to 3,331).
 
